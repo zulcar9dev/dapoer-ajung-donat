@@ -22,6 +22,13 @@ Pencatatan manual membuat pemilik sulit mengetahui penjualan hari ini, stok yang
 4. Menampilkan ringkasan penjualan dan perkiraan laba harian.
 5. Menyediakan data yang sama di beberapa perangkat saat terhubung ke internet.
 
+### Ukuran keberhasilan MVP
+
+- Pengguna dapat mencatat transaksi rutin dengan cepat dan tanpa langkah yang membingungkan.
+- Stok tidak pernah menjadi negatif akibat transaksi yang disimpan, termasuk saat beberapa perangkat digunakan bersamaan.
+- Ringkasan penjualan dan biaya dapat dicocokkan dengan catatan harian toko.
+- Pesanan yang diubah atau dibatalkan tidak menyebabkan pengurangan atau pengembalian stok ganda.
+
 ### Bukan tujuan MVP
 
 - Tetap beroperasi tanpa internet.
@@ -78,8 +85,11 @@ Pesanan dapat berisi:
 - Catatan pesanan (opsional).
 - Status pesanan: **Baru**, **Siap**, **Selesai**, atau **Dibatalkan**.
 - Status pembayaran sederhana: **Belum dibayar**, **Dibayar sebagian**, atau **Lunas**, beserta jumlah yang sudah dibayar.
+- Pembayaran yang sudah diterima dicatat terpisah dari omzet; omzet pesanan masuk laporan saat pesanan selesai.
 
-Saat pesanan dibuat, aplikasi memeriksa dan mengurangi stok donat polos yang dipesan agar stok tersebut tidak terjual dua kali. Pesanan yang belum selesai tidak dihitung sebagai penjualan selesai. Saat pesanan ditandai selesai, aplikasi mencatat penjualannya tanpa mengurangi stok untuk kedua kalinya. Pesanan yang dibatalkan tidak menjadi penjualan dan stok yang sudah dipesan dikembalikan. Perubahan status dan stok harus dilakukan satu kali secara konsisten.
+Saat pesanan dibuat, aplikasi memeriksa dan mengurangi stok donat polos yang dipesan agar stok tersebut tidak terjual dua kali. Pesanan yang belum selesai tidak dihitung sebagai penjualan selesai. Saat pesanan ditandai selesai, aplikasi mencatat penjualannya tanpa mengurangi stok untuk kedua kalinya. Pesanan yang dibatalkan tidak menjadi omzet; stok yang sudah dipesan dikembalikan sesuai jumlah donat yang masih layak dijual. Perubahan status dan stok harus dilakukan satu kali secara konsisten.
+
+Jika jumlah atau rasa pesanan diubah, aplikasi mengembalikan alokasi stok lama, memeriksa stok untuk rincian baru, lalu menyimpan perubahan dan alokasi baru secara bersamaan. Jika pesanan dibatalkan setelah mulai disiapkan, pemilik menentukan jumlah donat yang masih layak dijual untuk dikembalikan ke stok; donat yang tidak layak dijual tidak dikembalikan.
 
 ### 5.4 Stok donat polos
 
@@ -219,6 +229,8 @@ Stok yang tersisa tetap dibawa ke hari berikutnya. Penyesuaian stok meminta juml
 
 Sketsa ini menunjukkan isi dan urutan informasi, bukan desain visual final.
 
+Sketsa halaman akan dilanjutkan ke desain visual final sebelum implementasi.
+
 ## 7. Kebutuhan nonfungsional
 
 - **Wajib online:** jika koneksi tidak tersedia, aplikasi memberi pesan yang jelas dan tidak mengklaim perubahan telah tersimpan.
@@ -239,6 +251,9 @@ Sketsa ini menunjukkan isi dan urutan informasi, bukan desain visual final.
 7. Pengguna dapat mencatat biaya harian dan melihat omzet, biaya, serta perkiraan laba harian.
 8. Data yang disimpan dari satu perangkat dapat diakses dari perangkat lain setelah tersambung ke internet dan masuk ke akun toko.
 9. Saat offline atau server gagal, aplikasi tidak menampilkan transaksi sebagai berhasil tersimpan.
+10. Perubahan pesanan mengembalikan alokasi stok lama dan menerapkan alokasi baru satu kali; jika perubahan gagal, pesanan dan stok tetap seperti semula.
+11. Jika pesanan dibatalkan setelah mulai disiapkan, pemilik dapat menentukan jumlah donat yang masih layak dijual untuk dikembalikan ke stok.
+12. Uji sebelum rilis mencakup kegagalan koneksi/server, dua perangkat yang mencoba menjual stok yang sama, serta perubahan dan pembatalan pesanan.
 
 ## 9. Di luar MVP
 
@@ -269,3 +284,9 @@ Sketsa ini menunjukkan isi dan urutan informasi, bukan desain visual final.
 - **Sudah diputuskan:** stok pesanan dikurangi saat pesanan dibuat dan dikembalikan jika pesanan dibatalkan.
 - **Sudah diputuskan:** ongkos kirim dicatat sebagai jumlah yang dibayar pelanggan dan biaya kurir secara terpisah.
 - Transaksi yang perlu dikoreksi dibatalkan lalu dibuat transaksi pengganti; riwayat transaksi lama tetap disimpan.
+- Uang muka atau pembayaran sebagian dicatat sebagai uang yang sudah diterima; omzet pesanan dihitung saat pesanan selesai.
+- Jika pesanan diubah, stok lama dilepas dan stok baru diperiksa serta dialokasikan secara otomatis dalam satu proses.
+- Jika pesanan dibatalkan setelah mulai disiapkan, pemilik menentukan jumlah donat yang masih layak dijual untuk dikembalikan ke stok.
+- Ukuran keberhasilan MVP mencakup pencatatan cepat, stok akurat, dan laporan yang dapat dicocokkan dengan catatan harian.
+- Sketsa akan diteruskan ke desain visual final; seluruh fitur inti direncanakan rilis sebagai satu MVP utuh.
+- Sebelum rilis, wajib menguji kegagalan koneksi/server, persaingan stok antarperangkat, serta perubahan dan pembatalan pesanan.
