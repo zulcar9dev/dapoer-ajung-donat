@@ -258,7 +258,7 @@ function OrderCard({ order }: { order: Order }) {
           {order.fulfillment === "delivery" ? "Dikirim" : "Diambil"}
         </span>
         <span className="inline-flex items-center gap-1 rounded-full bg-cream-muted px-2 py-0.5 font-semibold text-cocoa">
-          {order.donutCount} donat
+          {order.items.reduce((total, item) => total + item.quantity, 0)} item
         </span>
         <PaymentStatusBadge status={paymentStatus} />
         {paid > 0 ? (

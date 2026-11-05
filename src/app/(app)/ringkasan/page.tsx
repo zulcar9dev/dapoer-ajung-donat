@@ -16,7 +16,7 @@ import {
   Truck,
 } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/shared/page-header";
-import { FlavorDot, IconBubble } from "@/components/shared/flavor-dot";
+import { IconBubble } from "@/components/shared/icon-bubble";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStore } from "@/lib/hooks";
@@ -82,20 +82,14 @@ export default function RingkasanPage() {
       (order.status === "new" || order.status === "ready")
   ).length;
 
-  const sortedFlavors = [...data.flavors]
-    .filter((flavor) => flavor.active)
-    .sort((a, b) => (data.stock[a.id] ?? 0) - (data.stock[b.id] ?? 0));
-  const totalStock = data.flavors.reduce(
-    (total, flavor) => total + (data.stock[flavor.id] ?? 0),
+  const singleProducts = data.products.filter((product) => product.type === "single");
+  const totalStock = singleProducts.reduce(
+    (total, product) => total + (data.stocks[product.id] ?? 0),
     0
   );
-  const lowStock = sortedFlavors.filter(
-    (flavor) => (data.stock[flavor.id] ?? 0) <= 8
+  const lowStock = singleProducts.filter(
+    (product) => (data.stocks[product.id] ?? 0) <= 8
   ).length;
-  const maxStock = Math.max(
-    ...sortedFlavors.map((flavor) => data.stock[flavor.id] ?? 0),
-    1
-  );
 
   const recent = [
     ...data.sales
@@ -105,7 +99,7 @@ export default function RingkasanPage() {
         kind: "sale" as const,
         at: sale.at,
         title: sale.code,
-        subtitle: `${sale.donutCount} donat · ${paymentMethodLabel[sale.paymentMethod]}`,
+        subtitle: `${sale.items.reduce((total, item) => total + item.quantity, 0)} item · ${paymentMethodLabel[sale.paymentMethod]}`,
         amount: sale.total,
       })),
     ...data.orders
@@ -115,7 +109,7 @@ export default function RingkasanPage() {
         kind: "order" as const,
         at: order.completedAt ?? order.scheduledAt,
         title: order.customerName,
-        subtitle: `${order.code} · ${order.donutCount} donat`,
+        subtitle: `${order.code} · ${order.items.reduce((total, item) => total + item.quantity, 0)} item`,
         amount: order.subtotal + order.shippingCharged,
       })),
   ]
@@ -161,7 +155,7 @@ export default function RingkasanPage() {
                     {formatRupiah(today.omzet)}
                   </p>
                   <p className="mt-1.5 text-xs text-cream/65">
-                    {today.transactionCount} transaksi · {today.donutsSold} donat terjual
+                    {today.transactionCount} transaksi · {today.itemsSold} item terjual
                   </p>
                 </div>
 
@@ -390,10 +384,11 @@ export default function RingkasanPage() {
             <div className="flex items-center justify-between px-4 pt-4 pb-2">
               <div>
                 <h2 className="font-heading text-sm font-bold text-foreground">
-                  Stok donat polos
+                  Stok produk
                 </h2>
                 <p className="mt-0.5 text-[0.64rem] text-muted-foreground">
-                  {totalStock} donat · {lowStock} rasa menipis
+                  {totalStock} unit ·{" "}
+                  {lowStock > 0 ? `${lowStock} produk menipis` : "stok aman"}
                 </p>
               </div>
               <Link
@@ -406,42 +401,46 @@ export default function RingkasanPage() {
             </div>
 
             <div className="flex flex-col gap-2.5 px-4 pb-4">
-              {sortedFlavors.slice(0, 4).map((flavor) => {
-                const quantity = data.stock[flavor.id] ?? 0;
-                const percentage = Math.max(
-                  4,
-                  Math.round((quantity / maxStock) * 100)
-                );
-                const low = quantity <= 8;
+              {singleProducts.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Belum ada produk satuan.
+                </p>
+              ) : (
+                singleProducts.map((product) => {
+                  const quantity = data.stocks[product.id] ?? 0;
+                  const low = quantity <= 8;
 
-                return (
-                  <div key={flavor.id}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
-                        <FlavorDot color={flavor.color} />
-                        <span className="truncate">{flavor.name}</span>
-                      </span>
-                      <span
-                        className={cn(
-                          "money shrink-0 text-xs font-bold",
-                          low ? "text-brick" : "text-foreground"
-                        )}
-                      >
-                        {quantity}
-                      </span>
+                  return (
+                    <div key={product.id}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
+                          <IconBubble icon={Package} size="sm" tone="cocoa" />
+                          <span className="truncate">{product.name}</span>
+                        </span>
+                        <span
+                          className={cn(
+                            "money shrink-0 text-xs font-bold",
+                            low ? "text-brick" : "text-foreground"
+                          )}
+                        >
+                          {quantity} {product.unit}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cream-muted">
+                        <div
+                          className={cn(
+                            "h-full rounded-full",
+                            low ? "bg-brick" : "bg-brand"
+                          )}
+                          style={{
+                            width: `${Math.max(4, Math.min(100, Math.round((quantity / 120) * 100)))}%`,
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cream-muted">
-                      <div
-                        className={cn(
-                          "h-full rounded-full",
-                          low ? "bg-brick" : "bg-brand"
-                        )}
-                        style={{ width: `${percentage}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </section>
 

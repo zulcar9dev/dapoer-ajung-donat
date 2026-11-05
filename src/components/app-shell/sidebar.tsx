@@ -28,7 +28,10 @@ export function Sidebar({ session }: { session: Session }) {
     ).length ?? 0;
 
   const lowStock =
-    data?.flavors.filter((flavor) => (data.stock[flavor.id] ?? 0) <= 8).length ?? 0;
+    data?.products.filter(
+      (product) =>
+        product.type === "single" && (data.stocks[product.id] ?? 0) <= 8
+    ).length ?? 0;
 
   const handleLogout = () => {
     clearSession();
@@ -89,7 +92,7 @@ export function Sidebar({ session }: { session: Session }) {
         </p>
         <p className="mt-1 text-sm font-bold text-cream">{session.storeName}</p>
         <p className="mt-0.5 text-[0.68rem] text-cream/60">
-          Satu ruang data untuk semua perangkat
+          Data demo di perangkat ini
         </p>
       </div>
 

@@ -33,21 +33,26 @@ export function StockConflictDialog({
           <span className="mb-1 flex size-11 items-center justify-center rounded-full bg-brick-soft text-brick">
             <WarningCircle size={22} weight="fill" />
           </span>
-          <AlertDialogTitle>Stok donat tidak cukup</AlertDialogTitle>
+          <AlertDialogTitle>Stok produk tidak cukup</AlertDialogTitle>
           <AlertDialogDescription>
             Periksa jumlah atau sesuaikan stok dulu. Tidak ada data yang tersimpan
             dari percobaan ini.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="flex flex-col gap-1.5 rounded-xl border border-brick/15 bg-brick-soft/40 p-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-brick/15 bg-brick-soft/40 p-3">
           {shortages.map((shortage) => (
             <div
-              key={shortage.flavorId}
+              key={shortage.productId}
               className="flex items-center justify-between gap-3 text-xs"
             >
-              <span className="font-semibold text-foreground">{shortage.flavorName}</span>
-              <span className="money text-muted-foreground">
+              <span className="min-w-0 font-semibold text-foreground">
+                {shortage.productName}
+                <span className="ml-1 font-normal text-muted-foreground">
+                  ({shortage.unit})
+                </span>
+              </span>
+              <span className="money shrink-0 text-muted-foreground">
                 butuh{" "}
                 <span className="font-bold text-brick">{shortage.needed}</span> · tersedia{" "}
                 <span className="font-bold text-foreground">{shortage.available}</span>

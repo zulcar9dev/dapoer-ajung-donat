@@ -58,12 +58,12 @@ export function useSetOrderStatus() {
     ({
       orderId,
       status,
-      returnedByFlavor,
+      returnedItems,
     }: {
       orderId: string;
       status: Parameters<typeof api.setOrderStatus>[1];
-      returnedByFlavor?: Record<string, number>;
-    }) => api.setOrderStatus(orderId, status, { returnedByFlavor })
+      returnedItems?: Record<string, number>;
+    }) => api.setOrderStatus(orderId, status, { returnedItems })
   );
 }
 
@@ -87,14 +87,6 @@ export function useAdjustStock() {
 
 export function useSaveProduct() {
   return useStoreMutation(api.saveProduct);
-}
-
-export function useSaveFlavor() {
-  return useStoreMutation(api.saveFlavor);
-}
-
-export function useSaveTopping() {
-  return useStoreMutation(api.saveTopping);
 }
 
 export function useSaveExpense() {

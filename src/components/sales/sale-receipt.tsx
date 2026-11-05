@@ -1,20 +1,15 @@
-import { formatDateTime, formatTime, paymentMethodLabel } from "@/lib/format";
-import type { Flavor, Sale, Topping } from "@/lib/types";
+import { formatDateTime, formatRupiah, formatTime, paymentMethodLabel } from "@/lib/format";
+import type { Sale } from "@/lib/types";
 import { cn } from "cn";
 
 export function SaleReceipt({
   sale,
-  flavors,
-  toppings,
   className,
 }: {
   sale: Sale;
-  flavors: Flavor[];
-  toppings: Topping[];
   className?: string;
 }) {
-  const flavorMap = new Map(flavors.map((flavor) => [flavor.id, flavor]));
-  const toppingMap = new Map(toppings.map((topping) => [topping.id, topping]));
+  const itemCount = sale.items.reduce((total, item) => total + item.quantity, 0);
 
   return (
     <div className={cn("rounded-xl border border-border bg-cream-muted/45 p-4", className)}>
@@ -33,47 +28,30 @@ export function SaleReceipt({
       <div className="my-3 border-t border-dashed border-border" />
 
       <div className="flex flex-col gap-3">
-        {sale.items.map((item, index) => {
-          const counts = new Map<string, number>();
-          const toppingNames = new Set<string>();
-
-          for (const donut of item.donuts) {
-            counts.set(donut.flavorId, (counts.get(donut.flavorId) ?? 0) + 1);
-            for (const toppingId of donut.toppingIds) {
-              const topping = toppingMap.get(toppingId);
-              if (topping) toppingNames.add(topping.name);
-            }
-          }
-
-          return (
-            <div key={`${item.productId}-${index}`} className="text-xs">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="font-semibold text-foreground">
-                  {item.productName}{" "}
-                  <span className="font-normal text-muted-foreground">
-                    ×{item.quantity}
-                  </span>
-                </p>
-                <p className="money shrink-0 font-bold text-foreground">
-                  {new Intl.NumberFormat("id-ID").format(item.lineTotal)}
-                </p>
-              </div>
-              <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">
-                {[...counts.entries()]
-                  .map(([flavorId, quantity]) => {
-                    const flavor = flavorMap.get(flavorId);
-                    return `${quantity} ${flavor?.name ?? "Rasa dihapus"}`;
-                  })
-                  .join(" · ")}
+        {sale.items.map((item, index) => (
+          <div key={`${item.productId}-${index}`} className="text-xs">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="font-semibold text-foreground">
+                {item.productName}{" "}
+                <span className="font-normal text-muted-foreground">
+                  ×{item.quantity}
+                </span>
               </p>
-              {toppingNames.size > 0 ? (
-                <p className="text-[0.66rem] text-muted-foreground/80">
-                  Topping: {[...toppingNames].join(", ")}
-                </p>
-              ) : null}
+              <p className="money shrink-0 font-bold text-foreground">
+                {formatRupiah(item.lineTotal)}
+              </p>
             </div>
-          );
-        })}
+            <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">
+              {formatRupiah(item.unitPrice)} / {item.unit} · {item.category}
+            </p>
+            <p className="text-[0.64rem] leading-relaxed text-muted-foreground/85">
+              Stok keluar:{" "}
+              {item.components
+                .map((component) => `${component.quantity} ${component.productName}`)
+                .join(" · ")}
+            </p>
+          </div>
+        ))}
       </div>
 
       <div className="my-3 border-t border-dashed border-border" />
@@ -84,17 +62,19 @@ export function SaleReceipt({
             Total
           </p>
           <p className="text-[0.66rem] text-muted-foreground">
-            {sale.donutCount} donat · {formatTime(sale.at)}
+            {itemCount} item · {formatTime(sale.at)}
           </p>
         </div>
         <p className="money text-lg font-extrabold text-brand-deep">
-          {new Intl.NumberFormat("id-ID", {
-            style: "currency",
-            currency: "IDR",
-            maximumFractionDigits: 0,
-          }).format(sale.total)}
+          {formatRupiah(sale.total)}
         </p>
       </div>
+
+      {sale.note ? (
+        <p className="mt-3 rounded-lg bg-card px-3 py-2 text-[0.66rem] text-muted-foreground ring-1 ring-border">
+          Catatan: {sale.note}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -33,7 +33,7 @@ type FormValues = z.infer<typeof schema>;
 
 const benefits = [
   "Catat penjualan dan pesanan dalam satu alur.",
-  "Stok donat per rasa selalu terlihat.",
+  "Stok tiap produk selalu terlihat.",
   "Laba harian dihitung otomatis, tanpa kalkulator.",
 ];
 
@@ -105,7 +105,7 @@ export default function LoginPage() {
             jualan lancar.
           </h1>
           <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed text-cream/70">
-            Satu tempat untuk penjualan harian, pesanan mendatang, stok donat, dan
+            Satu tempat untuk penjualan harian, pesanan mendatang, stok produk, dan
             perkiraan laba Dapoer Ajung.
           </p>
 

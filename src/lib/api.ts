@@ -1,13 +1,10 @@
 import { format } from "date-fns";
-import { countItemsByFlavor } from "./calc";
 import { dayKey } from "./format";
 import { createSeedData } from "./mock-data";
 import type {
   ApiErrorCode,
   Expense,
   ExpenseInput,
-  Flavor,
-  FlavorInput,
   ID,
   LineInput,
   Order,
@@ -16,7 +13,9 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  ProductComponent,
   ProductInput,
+  ReturnedItem,
   Sale,
   SaleInput,
   SaleItem,
@@ -25,13 +24,11 @@ import type {
   StockAdjustment,
   StockShortage,
   StoreData,
-  Topping,
-  ToppingInput,
 } from "./types";
 
 const DEMO_EMAIL = "ajung@dapoer.id";
 const DEMO_PASSWORD = "dapoer123";
-const STORAGE_KEY = "dapoer_demo_db_v1";
+const STORAGE_KEY = "dapoer_demo_db_v3";
 
 const globalStore = globalThis as typeof globalThis & {
   __dapoerDb?: StoreData;
@@ -75,15 +72,14 @@ function isStoreData(value: unknown): value is StoreData {
 
   return (
     typeof candidate.storeName === "string" &&
-    Array.isArray(candidate.flavors) &&
-    Array.isArray(candidate.toppings) &&
     Array.isArray(candidate.products) &&
     Array.isArray(candidate.sales) &&
     Array.isArray(candidate.orders) &&
     Array.isArray(candidate.expenses) &&
     Array.isArray(candidate.adjustments) &&
-    Boolean(candidate.stock) &&
-    typeof candidate.stock === "object"
+    Boolean(candidate.stocks) &&
+    typeof candidate.stocks === "object" &&
+    !Array.isArray(candidate.stocks)
   );
 }
 
@@ -198,64 +194,104 @@ function normalizeItems(store: StoreData, items: LineInput[]): SaleItem[] {
       invalid("Jumlah produk harus minimal 1.");
     }
 
-    const required = product.donutCount * line.quantity;
-
-    if (line.donuts.length !== required) {
-      invalid(
-        `${product.name} membutuhkan ${required} pilihan donat, saat ini ${line.donuts.length}.`
-      );
+    if (product.type === "package" && !product.components.length) {
+      invalid(`Paket "${product.name}" belum memiliki isi produk.`);
     }
 
-    const donuts = line.donuts.map((donut) => {
-      const flavor = store.flavors.find((item) => item.id === donut.flavorId);
+    const components =
+      product.type === "single"
+        ? [
+            {
+              productId: product.id,
+              productName: product.name,
+              unit: product.unit,
+              quantity: line.quantity,
+            },
+          ]
+        : product.components.map((component) => {
+            const source = store.products.find(
+              (item) => item.id === component.productId
+            );
 
-      if (!flavor) {
-        throw new ApiError("NOT_FOUND", "Rasa donat tidak ditemukan.");
-      }
+            if (!source) {
+              invalid(`Produk isi paket "${product.name}" tidak ditemukan.`);
+            }
 
-      if (!flavor.active) {
-        invalid(`Rasa "${flavor.name}" sedang tidak aktif.`);
-      }
+            if (source.type !== "single") {
+              invalid(`Paket "${product.name}" hanya boleh berisi produk satuan.`);
+            }
 
-      const toppingIds = donut.toppingIds.filter((toppingId) =>
-        store.toppings.some((topping) => topping.id === toppingId)
-      );
+            if (!source.active) {
+              invalid(`Produk isi "${source.name}" sedang tidak aktif.`);
+            }
 
-      return { flavorId: donut.flavorId, toppingIds };
-    });
+            if (!Number.isInteger(component.quantity) || component.quantity < 1) {
+              invalid(`Jumlah isi paket "${product.name}" tidak valid.`);
+            }
+
+            return {
+              productId: source.id,
+              productName: source.name,
+              unit: source.unit,
+              quantity: component.quantity * line.quantity,
+            };
+          });
 
     return {
       productId: product.id,
       productName: product.name,
+      category: product.category,
       productType: product.type,
+      unit: product.unit,
       unitPrice: product.price,
       quantity: line.quantity,
-      donuts,
       lineTotal: product.price * line.quantity,
+      components,
     };
   });
 }
 
-function neededByFlavor(items: SaleItem[]) {
-  return countItemsByFlavor(items);
+function requirementsFromItems(items: SaleItem[]) {
+  const requirements: Record<ID, number> = {};
+
+  for (const item of items) {
+    for (const component of item.components) {
+      requirements[component.productId] =
+        (requirements[component.productId] ?? 0) + component.quantity;
+    }
+  }
+
+  return requirements;
+}
+
+function negateRequirements(requirements: Record<ID, number>) {
+  const negated: Record<ID, number> = {};
+
+  for (const [productId, quantity] of Object.entries(requirements)) {
+    negated[productId] = -quantity;
+  }
+
+  return negated;
 }
 
 function checkAvailability(
   store: StoreData,
-  needed: Record<ID, number>,
+  requirements: Record<ID, number>,
   extraAvailable: Record<ID, number> = {}
 ) {
   const shortages: StockShortage[] = [];
 
-  for (const [flavorId, quantity] of Object.entries(needed)) {
-    const available = (store.stock[flavorId] ?? 0) + (extraAvailable[flavorId] ?? 0);
+  for (const [productId, needed] of Object.entries(requirements)) {
+    const available = (store.stocks[productId] ?? 0) + (extraAvailable[productId] ?? 0);
 
-    if (quantity > available) {
-      const flavor = store.flavors.find((item) => item.id === flavorId);
+    if (needed > available) {
+      const product = store.products.find((item) => item.id === productId);
+
       shortages.push({
-        flavorId,
-        flavorName: flavor?.name ?? "Rasa tidak dikenal",
-        needed: quantity,
+        productId,
+        productName: product?.name ?? "Produk",
+        unit: product?.unit ?? "buah",
+        needed,
         available,
       });
     }
@@ -264,29 +300,51 @@ function checkAvailability(
   if (shortages.length) {
     throw new ApiError(
       "INSUFFICIENT_STOCK",
-      "Stok donat tidak cukup. Periksa jumlah atau sesuaikan stok.",
+      "Stok produk tidak cukup. Periksa jumlah atau sesuaikan stok.",
       { shortages }
     );
   }
 }
 
-function applyStock(
+function applyDeltas(
   store: StoreData,
-  changes: Record<ID, number>,
+  deltas: Record<ID, number>,
   reason: string,
   source: StockAdjustment["source"],
-  refCode: string
+  refCode?: string
 ) {
-  const at = new Date().toISOString();
+  const entries = Object.entries(deltas).filter(([, delta]) => delta !== 0);
+  if (!entries.length) return;
 
-  for (const [flavorId, delta] of Object.entries(changes)) {
-    if (!delta) continue;
-    store.stock[flavorId] = (store.stock[flavorId] ?? 0) + delta;
+  const updates = entries.map(([productId, delta]) => {
+    const product = store.products.find((item) => item.id === productId);
+
+    if (!product) {
+      throw new ApiError("NOT_FOUND", "Produk stok tidak ditemukan.");
+    }
+
+    if (product.type !== "single") {
+      throw new ApiError("CONFLICT", "Stok hanya dapat diubah pada produk satuan.");
+    }
+
+    const current = store.stocks[productId] ?? 0;
+
+    if (current + delta < 0) {
+      throw new ApiError("CONFLICT", "Stok tidak boleh kurang dari nol.");
+    }
+
+    return { product, current, delta };
+  });
+
+  for (const update of updates) {
+    store.stocks[update.product.id] = update.current + update.delta;
     store.adjustments.unshift({
       id: makeId("adj"),
-      at,
-      flavorId,
-      delta,
+      at: new Date().toISOString(),
+      productId: update.product.id,
+      productName: update.product.name,
+      unit: update.product.unit,
+      delta: update.delta,
       reason,
       source,
       refCode,
@@ -309,7 +367,7 @@ function nextOrderCode(store: StoreData) {
 function totalsFromItems(items: SaleItem[]) {
   return {
     subtotal: items.reduce((total, item) => total + item.lineTotal, 0),
-    donutCount: items.reduce((total, item) => total + item.donuts.length, 0),
+    itemCount: items.reduce((total, item) => total + item.quantity, 0),
   };
 }
 
@@ -353,6 +411,43 @@ function paymentMethodValid(method: PaymentMethod) {
   return method === "cash" || method === "transfer" || method === "qris";
 }
 
+function normalizeComponents(
+  store: StoreData,
+  components: ProductComponent[],
+  productId?: ID
+): ProductComponent[] {
+  if (!components.length) invalid("Paket harus memiliki minimal satu produk isi.");
+
+  const seen = new Set<ID>();
+
+  return components.map((component) => {
+    if (component.productId === productId) {
+      invalid("Paket tidak boleh berisi dirinya sendiri.");
+    }
+
+    if (seen.has(component.productId)) {
+      invalid("Produk isi paket tidak boleh duplikat.");
+    }
+
+    const source = store.products.find((item) => item.id === component.productId);
+
+    if (!source) invalid("Produk isi paket tidak ditemukan.");
+    if (source.type !== "single") {
+      invalid("Paket hanya boleh berisi produk satuan.");
+    }
+    if (!source.active) {
+      invalid(`Produk isi "${source.name}" sedang tidak aktif.`);
+    }
+    if (!Number.isInteger(component.quantity) || component.quantity < 1) {
+      invalid("Jumlah isi paket harus minimal 1.");
+    }
+
+    seen.add(component.productId);
+
+    return { productId: source.id, quantity: component.quantity };
+  });
+}
+
 export const api = {
   async login(email: string, password: string): Promise<Session> {
     // Mode offline demo tidak boleh mengunci pengguna di luar aplikasi.
@@ -388,8 +483,8 @@ export const api = {
 
     const store = db();
     const items = normalizeItems(store, input.items);
-    const needed = neededByFlavor(items);
-    checkAvailability(store, needed);
+    const requirements = requirementsFromItems(items);
+    checkAvailability(store, requirements);
 
     const code = nextSaleCode(store);
     const totals = totalsFromItems(items);
@@ -399,18 +494,18 @@ export const api = {
       at: new Date().toISOString(),
       items,
       total: totals.subtotal,
-      donutCount: totals.donutCount,
       paymentMethod: input.paymentMethod,
       status: "completed",
       note: input.note?.trim() || undefined,
     };
 
-    const changes: Record<ID, number> = {};
-    for (const [flavorId, quantity] of Object.entries(needed)) {
-      changes[flavorId] = -quantity;
-    }
-
-    applyStock(store, changes, "Penjualan langsung", "sale", code);
+    applyDeltas(
+      store,
+      negateRequirements(requirements),
+      "Penjualan langsung",
+      "sale",
+      code
+    );
     store.sales.unshift(sale);
 
     persistStore(store);
@@ -429,13 +524,13 @@ export const api = {
       throw new ApiError("CONFLICT", "Transaksi ini sudah dibatalkan.");
     }
 
-    const needed = neededByFlavor(sale.items);
-    const changes: Record<ID, number> = {};
-    for (const [flavorId, quantity] of Object.entries(needed)) {
-      changes[flavorId] = quantity;
-    }
-
-    applyStock(store, changes, "Pembatalan penjualan", "sale-cancel", sale.code);
+    applyDeltas(
+      store,
+      requirementsFromItems(sale.items),
+      "Pembatalan penjualan",
+      "sale-cancel",
+      sale.code
+    );
     sale.status = "cancelled";
     sale.cancelledAt = new Date().toISOString();
 
@@ -448,9 +543,9 @@ export const api = {
     await delay();
 
     const store = db();
-    const { items, subtotal, donutCount, total } = validateOrderInput(store, input);
-    const needed = neededByFlavor(items);
-    checkAvailability(store, needed);
+    const { items, subtotal, total } = validateOrderInput(store, input);
+    const requirements = requirementsFromItems(items);
+    checkAvailability(store, requirements);
 
     const code = nextOrderCode(store);
     const payments: OrderPayment[] = [];
@@ -483,17 +578,17 @@ export const api = {
       items,
       subtotal,
       total,
-      donutCount,
       status: "new",
       payments,
     };
 
-    const changes: Record<ID, number> = {};
-    for (const [flavorId, quantity] of Object.entries(needed)) {
-      changes[flavorId] = -quantity;
-    }
-
-    applyStock(store, changes, "Pesanan baru", "order", code);
+    applyDeltas(
+      store,
+      negateRequirements(requirements),
+      "Pesanan baru",
+      "order",
+      code
+    );
     store.orders.unshift(order);
 
     persistStore(store);
@@ -515,31 +610,29 @@ export const api = {
       throw new ApiError("CONFLICT", "Pesanan yang sudah selesai tidak dapat diubah.");
     }
 
-    const { items, subtotal, donutCount, total } = validateOrderInput(store, input);
+    const { items, subtotal, total } = validateOrderInput(store, input);
     const paid = order.payments.reduce((sum, payment) => sum + payment.amount, 0);
 
     if (paid > total) {
       invalid("Total baru lebih kecil dari pembayaran yang sudah diterima.");
     }
 
-    const oldNeeded = neededByFlavor(order.items);
-    const newNeeded = neededByFlavor(items);
-    const available: Record<ID, number> = {};
-    const flavorIds = new Set([...Object.keys(oldNeeded), ...Object.keys(newNeeded)]);
+    const oldRequirements = requirementsFromItems(order.items);
+    const newRequirements = requirementsFromItems(items);
+    checkAvailability(store, newRequirements, oldRequirements);
 
-    for (const flavorId of flavorIds) {
-      available[flavorId] = (store.stock[flavorId] ?? 0) + (oldNeeded[flavorId] ?? 0);
+    const deltas: Record<ID, number> = {};
+    const productIds = new Set([
+      ...Object.keys(oldRequirements),
+      ...Object.keys(newRequirements),
+    ]);
+
+    for (const productId of productIds) {
+      deltas[productId] =
+        (oldRequirements[productId] ?? 0) - (newRequirements[productId] ?? 0);
     }
 
-    checkAvailability(store, newNeeded, available);
-
-    const changes: Record<ID, number> = {};
-    for (const flavorId of flavorIds) {
-      const delta = (oldNeeded[flavorId] ?? 0) - (newNeeded[flavorId] ?? 0);
-      if (delta !== 0) changes[flavorId] = delta;
-    }
-
-    applyStock(store, changes, "Perubahan pesanan", "order-edit", order.code);
+    applyDeltas(store, deltas, "Perubahan pesanan", "order-edit", order.code);
 
     order.customerName = input.customerName.trim();
     order.customerPhone = input.customerPhone.trim();
@@ -552,7 +645,6 @@ export const api = {
     order.items = items;
     order.subtotal = subtotal;
     order.total = total;
-    order.donutCount = donutCount;
 
     persistStore(store);
     return { store: clone(store), order: clone(order) };
@@ -561,7 +653,7 @@ export const api = {
   async setOrderStatus(
     orderId: ID,
     status: OrderStatus,
-    options?: { returnedByFlavor?: Record<ID, number> }
+    options?: { returnedItems?: Record<ID, number> }
   ): Promise<{ store: StoreData }> {
     guardConnection();
     await delay();
@@ -587,24 +679,34 @@ export const api = {
     }
 
     if (status === "cancelled") {
-      const ordered = countItemsByFlavor(order.items);
-      const returned = options?.returnedByFlavor ?? ordered;
-      const changes: Record<ID, number> = {};
-      let totalReturned = 0;
+      const ordered = requirementsFromItems(order.items);
+      const deltas: Record<ID, number> = {};
+      const returnedItems: ReturnedItem[] = [];
 
-      for (const [flavorId, quantity] of Object.entries(returned)) {
-        const max = ordered[flavorId] ?? 0;
-        const safe = Math.max(0, Math.min(max, Math.floor(quantity)));
+      for (const [productId, orderedQuantity] of Object.entries(ordered)) {
+        const requested = options?.returnedItems?.[productId] ?? orderedQuantity;
+        const safe = Math.max(
+          0,
+          Math.min(orderedQuantity, Math.floor(requested))
+        );
+
         if (safe > 0) {
-          changes[flavorId] = safe;
-          totalReturned += safe;
+          deltas[productId] = safe;
+
+          const product = store.products.find((item) => item.id === productId);
+          returnedItems.push({
+            productId,
+            productName: product?.name ?? "Produk",
+            unit: product?.unit ?? "buah",
+            quantity: safe,
+          });
         }
       }
 
-      applyStock(store, changes, "Pembatalan pesanan", "order-cancel", order.code);
+      applyDeltas(store, deltas, "Pembatalan pesanan", "order-cancel", order.code);
       order.status = "cancelled";
       order.cancelledAt = new Date().toISOString();
-      order.returnedDonuts = totalReturned;
+      order.returnedItems = returnedItems;
     } else if (status === "completed") {
       order.status = "completed";
       order.completedAt = new Date().toISOString();
@@ -660,15 +762,18 @@ export const api = {
     await delay();
 
     const store = db();
-    const flavor = store.flavors.find((item) => item.id === input.flavorId);
+    const product = store.products.find((item) => item.id === input.productId);
 
-    if (!flavor) throw new ApiError("NOT_FOUND", "Rasa tidak ditemukan.");
+    if (!product) throw new ApiError("NOT_FOUND", "Produk tidak ditemukan.");
+    if (product.type !== "single") {
+      invalid("Stok hanya dapat disesuaikan untuk produk satuan.");
+    }
     if (!Number.isFinite(input.amount) || input.amount < 0) {
       invalid("Jumlah stok tidak valid.");
     }
     if (input.reason.trim().length < 3) invalid("Alasan penyesuaian wajib diisi.");
 
-    const current = store.stock[flavor.id] ?? 0;
+    const current = store.stocks[product.id] ?? 0;
     const amount = Math.floor(input.amount);
     const delta =
       input.mode === "add" ? amount : input.mode === "remove" ? -amount : amount - current;
@@ -679,15 +784,7 @@ export const api = {
 
     if (delta === 0) return { store: clone(store) };
 
-    store.stock[flavor.id] = current + delta;
-    store.adjustments.unshift({
-      id: makeId("adj"),
-      at: new Date().toISOString(),
-      flavorId: flavor.id,
-      delta,
-      reason: input.reason.trim(),
-      source: "manual",
-    });
+    applyDeltas(store, { [product.id]: delta }, input.reason.trim(), "manual");
 
     persistStore(store);
     return { store: clone(store) };
@@ -699,85 +796,62 @@ export const api = {
 
     const store = db();
     const name = input.name.trim();
+    const category = input.category.trim();
+    const unit = input.unit.trim();
 
     if (name.length < 2) invalid("Nama produk wajib diisi.");
+    if (category.length < 2) invalid("Kategori produk wajib diisi.");
     if (!Number.isFinite(input.price) || input.price <= 0) {
       invalid("Harga jual harus lebih dari nol.");
     }
-    if (input.type === "package" && input.donutCount < 2) {
-      invalid("Paket harus berisi minimal 2 donat.");
+    if (input.type === "single" && unit.length < 1) {
+      invalid("Satuan stok wajib diisi.");
+    }
+
+    const components =
+      input.type === "package"
+        ? normalizeComponents(store, input.components, input.id)
+        : [];
+
+    if (input.id && input.type === "single" && !input.active) {
+      const dependentPackage = store.products.find(
+        (item) =>
+          item.type === "package" &&
+          item.active &&
+          item.components.some((component) => component.productId === input.id)
+      );
+
+      if (dependentPackage) {
+        invalid(
+          `Nonaktifkan paket "${dependentPackage.name}" dulu sebelum menonaktifkan produk ini.`
+        );
+      }
     }
 
     const product: Product = {
       id: input.id ?? makeId("prd"),
       name,
+      category,
       type: input.type,
-      donutCount: input.type === "single" ? 1 : Math.floor(input.donutCount),
+      unit: input.type === "single" ? unit : "paket",
       price: Math.round(input.price),
       description: input.description.trim(),
       active: input.active,
+      components,
     };
 
     const index = store.products.findIndex((item) => item.id === product.id);
+
     if (index >= 0) {
       store.products[index] = product;
     } else {
       store.products.push(product);
     }
 
-    persistStore(store);
-    return { store: clone(store) };
-  },
-
-  async saveFlavor(input: FlavorInput): Promise<{ store: StoreData }> {
-    guardConnection();
-    await delay();
-
-    const store = db();
-    const name = input.name.trim();
-
-    if (name.length < 2) invalid("Nama rasa wajib diisi.");
-    if (!/^#[0-9a-fA-F]{6}$/.test(input.color)) invalid("Warna rasa tidak valid.");
-
-    const flavor: Flavor = {
-      id: input.id ?? makeId("fla"),
-      name,
-      color: input.color,
-      active: input.active,
-    };
-
-    const index = store.flavors.findIndex((item) => item.id === flavor.id);
-    if (index >= 0) {
-      store.flavors[index] = flavor;
+    if (product.type === "single") {
+      store.stocks[product.id] = store.stocks[product.id] ?? 0;
     } else {
-      store.flavors.push(flavor);
-      store.stock[flavor.id] = 0;
-    }
-
-    persistStore(store);
-    return { store: clone(store) };
-  },
-
-  async saveTopping(input: ToppingInput): Promise<{ store: StoreData }> {
-    guardConnection();
-    await delay();
-
-    const store = db();
-    const name = input.name.trim();
-
-    if (name.length < 2) invalid("Nama topping wajib diisi.");
-
-    const topping: Topping = {
-      id: input.id ?? makeId("top"),
-      name,
-      active: input.active,
-    };
-
-    const index = store.toppings.findIndex((item) => item.id === topping.id);
-    if (index >= 0) {
-      store.toppings[index] = topping;
-    } else {
-      store.toppings.push(topping);
+      delete store.stocks[product.id];
     }
 
     persistStore(store);

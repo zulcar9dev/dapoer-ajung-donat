@@ -1,31 +1,6 @@
 import type { Icon } from "@phosphor-icons/react";
 import { cn } from "cn";
 
-export function FlavorDot({
-  color,
-  size = "md",
-  className,
-}: {
-  color: string;
-  size?: "sm" | "md" | "lg";
-  className?: string;
-}) {
-  const sizeClass =
-    size === "sm" ? "size-2.5" : size === "lg" ? "size-4" : "size-3";
-
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-block shrink-0 rounded-full ring-2 ring-white/80",
-        sizeClass,
-        className
-      )}
-      style={{ backgroundColor: color }}
-    />
-  );
-}
-
 export function IconBubble({
   icon: IconComponent,
   tone = "brand",

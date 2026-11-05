@@ -2,7 +2,6 @@ import { eachDayOfInterval, parseISO } from "date-fns";
 import { dayKey } from "./format";
 import type {
   CartLine,
-  DonutSelection,
   ID,
   Order,
   PaymentMethod,
@@ -27,60 +26,69 @@ export function cartSubtotal(products: Product[], lines: CartLine[]) {
   }, 0);
 }
 
-export function cartDonutCount(products: Product[], lines: CartLine[]) {
-  return lines.reduce((total, line) => {
-    const product = findProduct(products, line.productId);
-    return total + (product ? product.donutCount * line.quantity : 0);
-  }, 0);
+export function cartItemCount(lines: CartLine[]) {
+  return lines.reduce((total, line) => total + line.quantity, 0);
 }
 
-export function countDonutsByFlavor(donuts: DonutSelection[]) {
-  const counts: Record<ID, number> = {};
-
-  for (const donut of donuts) {
-    counts[donut.flavorId] = (counts[donut.flavorId] ?? 0) + 1;
+export function componentRequirements(
+  product: Product,
+  quantity: number
+): Record<ID, number> {
+  if (product.type === "single") {
+    return { [product.id]: quantity };
   }
 
-  return counts;
+  const requirements: Record<ID, number> = {};
+
+  for (const component of product.components) {
+    requirements[component.productId] =
+      (requirements[component.productId] ?? 0) + component.quantity * quantity;
+  }
+
+  return requirements;
 }
 
-export function countItemsByFlavor(items: SaleItem[]) {
-  const counts: Record<ID, number> = {};
+export function cartRequirements(products: Product[], lines: CartLine[]) {
+  const requirements: Record<ID, number> = {};
 
-  for (const item of items) {
-    for (const donut of item.donuts) {
-      counts[donut.flavorId] = (counts[donut.flavorId] ?? 0) + 1;
+  for (const line of lines) {
+    const product = findProduct(products, line.productId);
+    if (!product) continue;
+
+    const lineRequirements = componentRequirements(product, line.quantity);
+    for (const [productId, quantity] of Object.entries(lineRequirements)) {
+      requirements[productId] = (requirements[productId] ?? 0) + quantity;
     }
   }
 
-  return counts;
+  return requirements;
 }
 
-export function mergeFlavorCounts(target: Record<ID, number>, source: Record<ID, number>) {
-  for (const [flavorId, quantity] of Object.entries(source)) {
-    target[flavorId] = (target[flavorId] ?? 0) + quantity;
+export function itemRequirements(items: SaleItem[]) {
+  const requirements: Record<ID, number> = {};
+
+  for (const item of items) {
+    for (const component of item.components) {
+      requirements[component.productId] =
+        (requirements[component.productId] ?? 0) + component.quantity;
+    }
   }
 
-  return target;
+  return requirements;
 }
 
-export function resizeDonuts(
-  donuts: DonutSelection[],
-  targetCount: number,
-  fallbackFlavorId: ID
-) {
-  if (donuts.length === targetCount) return donuts;
-  if (donuts.length > targetCount) return donuts.slice(0, targetCount);
+export function packageAvailability(product: Product, stocks: Record<ID, number>) {
+  if (product.type === "single") {
+    return stocks[product.id] ?? 0;
+  }
 
-  const base =
-    donuts[donuts.length - 1] ??
-    ({ flavorId: fallbackFlavorId, toppingIds: [] } as DonutSelection);
-  const additions = Array.from({ length: targetCount - donuts.length }, () => ({
-    flavorId: base.flavorId,
-    toppingIds: [...base.toppingIds],
-  }));
+  if (!product.components.length) return 0;
 
-  return [...donuts, ...additions];
+  return Math.min(
+    ...product.components.map((component) =>
+      Math.floor((stocks[component.productId] ?? 0) / component.quantity)
+    )
+  );
 }
 
 export function orderPaid(order: Order) {
@@ -103,15 +111,18 @@ export function orderRemaining(order: Order) {
   return Math.max(0, orderDue(order) - orderPaid(order));
 }
 
-export function reservedByFlavor(orders: Order[]) {
-  const counts: Record<ID, number> = {};
+export function reservedStock(orders: Order[]) {
+  const reserved: Record<ID, number> = {};
 
   for (const order of orders) {
     if (order.status !== "new" && order.status !== "ready") continue;
-    mergeFlavorCounts(counts, countItemsByFlavor(order.items));
+
+    for (const [productId, quantity] of Object.entries(itemRequirements(order.items))) {
+      reserved[productId] = (reserved[productId] ?? 0) + quantity;
+    }
   }
 
-  return counts;
+  return reserved;
 }
 
 export type RangeSummary = {
@@ -125,13 +136,18 @@ export type RangeSummary = {
   saleCount: number;
   orderCount: number;
   transactionCount: number;
-  donutsSold: number;
-  byFlavor: Array<{ flavorId: ID; name: string; color: string; quantity: number }>;
+  itemsSold: number;
   byProduct: Array<{
     productId: ID;
     name: string;
+    category: string;
+    unit: string;
     quantity: number;
-    donuts: number;
+    revenue: number;
+  }>;
+  byCategory: Array<{
+    category: string;
+    quantity: number;
     revenue: number;
   }>;
   receivedByMethod: Record<PaymentMethod, number>;
@@ -143,12 +159,20 @@ function emptyMethodRecord(): Record<PaymentMethod, number> {
 }
 
 export function summarizeRange(store: StoreData, from: string, to: string): RangeSummary {
-  const flavorMap = new Map(store.flavors.map((flavor) => [flavor.id, flavor]));
-
-  const byFlavorCount: Record<ID, number> = {};
   const byProduct: Record<
     ID,
-    { productId: ID; name: string; quantity: number; donuts: number; revenue: number }
+    {
+      productId: ID;
+      name: string;
+      category: string;
+      unit: string;
+      quantity: number;
+      revenue: number;
+    }
+  > = {};
+  const byCategory: Record<
+    string,
+    { category: string; quantity: number; revenue: number }
   > = {};
 
   let productRevenue = 0;
@@ -156,7 +180,7 @@ export function summarizeRange(store: StoreData, from: string, to: string): Rang
   let courierCost = 0;
   let saleCount = 0;
   let orderCount = 0;
-  let donutsSold = 0;
+  let itemsSold = 0;
 
   const receivedByMethod = emptyMethodRecord();
 
@@ -168,19 +192,26 @@ export function summarizeRange(store: StoreData, from: string, to: string): Rang
         (byProduct[key] = {
           productId: key,
           name: item.productName,
+          category: item.category,
+          unit: item.unit,
           quantity: 0,
-          donuts: 0,
           revenue: 0,
         });
 
       entry.quantity += item.quantity;
-      entry.donuts += item.donuts.length;
       entry.revenue += item.lineTotal;
-      donutsSold += item.donuts.length;
+      itemsSold += item.quantity;
 
-      for (const donut of item.donuts) {
-        byFlavorCount[donut.flavorId] = (byFlavorCount[donut.flavorId] ?? 0) + 1;
-      }
+      const categoryEntry =
+        byCategory[item.category] ??
+        (byCategory[item.category] = {
+          category: item.category,
+          quantity: 0,
+          revenue: 0,
+        });
+
+      categoryEntry.quantity += item.quantity;
+      categoryEntry.revenue += item.lineTotal;
     }
   };
 
@@ -221,19 +252,10 @@ export function summarizeRange(store: StoreData, from: string, to: string): Rang
     expenses += expense.amount;
   }
 
-  const byFlavor = Object.entries(byFlavorCount)
-    .map(([flavorId, quantity]) => {
-      const flavor = flavorMap.get(flavorId);
-      return {
-        flavorId,
-        name: flavor?.name ?? "Rasa dihapus",
-        color: flavor?.color ?? "#9c9287",
-        quantity,
-      };
-    })
-    .sort((a, b) => b.quantity - a.quantity);
-
   const productRows = Object.values(byProduct).sort((a, b) => b.revenue - a.revenue);
+  const categoryRows = Object.values(byCategory).sort(
+    (a, b) => b.revenue - a.revenue
+  );
 
   const receivedTotal =
     receivedByMethod.cash + receivedByMethod.transfer + receivedByMethod.qris;
@@ -251,9 +273,9 @@ export function summarizeRange(store: StoreData, from: string, to: string): Rang
     saleCount,
     orderCount,
     transactionCount: saleCount + orderCount,
-    donutsSold,
-    byFlavor,
+    itemsSold,
     byProduct: productRows,
+    byCategory: categoryRows,
     receivedByMethod,
     receivedTotal,
   };

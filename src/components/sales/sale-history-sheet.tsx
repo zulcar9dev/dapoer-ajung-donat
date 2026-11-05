@@ -25,20 +25,16 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { SaleReceipt } from "@/components/sales/sale-receipt";
 import { useCancelSale, showApiError } from "@/lib/hooks";
 import { formatRupiah, formatTime, paymentMethodLabel } from "@/lib/format";
-import type { Flavor, Sale, Topping } from "@/lib/types";
+import type { Sale } from "@/lib/types";
 
 export function SaleHistorySheet({
   open,
   onOpenChange,
   sales,
-  flavors,
-  toppings,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sales: Sale[];
-  flavors: Flavor[];
-  toppings: Topping[];
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -60,7 +56,7 @@ export function SaleHistorySheet({
     try {
       await cancelSale.mutateAsync(selected.id);
       toast.success("Transaksi dibatalkan", {
-        description: "Stok donat sudah dikembalikan ke gudang.",
+        description: "Stok produk sudah dikembalikan.",
       });
       setConfirmOpen(false);
     } catch (error) {
@@ -98,7 +94,7 @@ export function SaleHistorySheet({
           <div className="flex-1 overflow-y-auto px-5 pb-5">
             {selected ? (
               <div className="flex flex-col gap-3">
-                <SaleReceipt sale={selected} flavors={flavors} toppings={toppings} />
+                <SaleReceipt sale={selected} />
 
                 {selected.status === "cancelled" ? (
                   <div className="rounded-xl border border-border bg-muted px-4 py-3 text-xs text-muted-foreground">
@@ -146,8 +142,9 @@ export function SaleHistorySheet({
                         ) : null}
                       </div>
                       <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
-                        {formatTime(sale.at)} · {sale.donutCount} donat ·{" "}
-                        {paymentMethodLabel[sale.paymentMethod]}
+                        {formatTime(sale.at)} ·{" "}
+                        {sale.items.reduce((total, item) => total + item.quantity, 0)}{" "}
+                        item · {paymentMethodLabel[sale.paymentMethod]}
                       </p>
                     </div>
                     <p className="money shrink-0 text-xs font-extrabold text-foreground">
@@ -166,7 +163,7 @@ export function SaleHistorySheet({
           <AlertDialogHeader>
             <AlertDialogTitle>Batalkan transaksi ini?</AlertDialogTitle>
             <AlertDialogDescription>
-              Transaksi {selected?.code} akan ditandai dibatalkan dan stok donat
+              Transaksi {selected?.code} akan ditandai dibatalkan dan stok produk
               dikembalikan. Riwayat transaksi tetap tersimpan.
             </AlertDialogDescription>
           </AlertDialogHeader>

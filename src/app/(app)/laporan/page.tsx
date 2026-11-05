@@ -20,7 +20,6 @@ import {
 } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import { FlavorDot } from "@/components/shared/flavor-dot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -198,7 +197,7 @@ export default function LaporanPage() {
               {formatRupiah(summary.omzet)}
             </p>
             <p className="mt-1.5 text-xs text-cream/65">
-              {summary.donutsSold} donat · {summary.saleCount} penjualan langsung ·{" "}
+              {summary.itemsSold} item · {summary.saleCount} penjualan langsung ·{" "}
               {summary.orderCount} pesanan
             </p>
 
@@ -385,59 +384,7 @@ export default function LaporanPage() {
         )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-card">
-          <div className="flex items-center justify-between px-4 pt-4 pb-2">
-            <h2 className="font-heading text-sm font-bold text-foreground">
-              Donat terjual per rasa
-            </h2>
-            <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.62rem] font-bold text-cocoa">
-              {summary.donutsSold} donat
-            </span>
-          </div>
-
-          {summary.byFlavor.length === 0 ? (
-            <p className="px-4 pb-4 text-xs text-muted-foreground">
-              Belum ada donat terjual pada rentang ini.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-3 px-4 pb-4">
-              {summary.byFlavor.map((flavor) => {
-                const percentage =
-                  summary.donutsSold > 0
-                    ? Math.round((flavor.quantity / summary.donutsSold) * 100)
-                    : 0;
-
-                return (
-                  <div key={flavor.flavorId}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
-                        <FlavorDot color={flavor.color} />
-                        <span className="truncate">{flavor.name}</span>
-                      </span>
-                      <span className="money shrink-0 text-xs font-bold text-foreground">
-                        {flavor.quantity}{" "}
-                        <span className="font-semibold text-muted-foreground">
-                          ({percentage}%)
-                        </span>
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-cream-muted">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${Math.max(4, percentage)}%`,
-                          backgroundColor: flavor.color,
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card">
           <div className="flex items-center justify-between px-4 pt-4 pb-2">
             <h2 className="font-heading text-sm font-bold text-foreground">
@@ -467,11 +414,52 @@ export default function LaporanPage() {
                       {product.name}
                     </p>
                     <p className="text-[0.62rem] text-muted-foreground">
-                      {product.quantity} terjual · {product.donuts} donat
+                      {product.quantity} {product.unit} terjual · {product.category}
                     </p>
                   </div>
                   <p className="money shrink-0 text-xs font-extrabold text-foreground">
                     {formatRupiah(product.revenue)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card">
+          <div className="flex items-center justify-between px-4 pt-4 pb-2">
+            <h2 className="font-heading text-sm font-bold text-foreground">
+              Kategori terjual
+            </h2>
+            <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.62rem] font-bold text-cocoa">
+              {summary.byCategory.length} kategori
+            </span>
+          </div>
+
+          {summary.byCategory.length === 0 ? (
+            <p className="px-4 pb-4 text-xs text-muted-foreground">
+              Belum ada kategori terjual pada rentang ini.
+            </p>
+          ) : (
+            <div className="divide-y divide-border/60">
+              {summary.byCategory.map((category) => (
+                <div
+                  key={category.category}
+                  className="flex items-center gap-3 px-4 py-2.5"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gold-soft text-[#7c5a12]">
+                    <Coins size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-foreground">
+                      {category.category}
+                    </p>
+                    <p className="text-[0.62rem] text-muted-foreground">
+                      {category.quantity} item terjual
+                    </p>
+                  </div>
+                  <p className="money shrink-0 text-xs font-extrabold text-foreground">
+                    {formatRupiah(category.revenue)}
                   </p>
                 </div>
               ))}
@@ -647,7 +635,7 @@ function buildTransactions(
       at: sale.at,
       code: sale.code,
       title: "Penjualan langsung",
-      subtitle: `${sale.donutCount} donat · ${paymentMethodLabel[sale.paymentMethod]}`,
+      subtitle: `${sale.items.reduce((total, item) => total + item.quantity, 0)} item · ${paymentMethodLabel[sale.paymentMethod]}`,
       amount: sale.total,
     });
   }
@@ -664,7 +652,7 @@ function buildTransactions(
       at,
       code: order.code,
       title: order.customerName,
-      subtitle: `${order.donutCount} donat · ${orderPaymentSummary(order)}`,
+      subtitle: `${order.items.reduce((total, item) => total + item.quantity, 0)} item · ${orderPaymentSummary(order)}`,
       amount: order.subtotal + order.shippingCharged,
       href: `/pesanan/${order.id}`,
     });

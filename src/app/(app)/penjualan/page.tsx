@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { ProductPicker } from "@/components/sales/product-picker";
 import { CartLines } from "@/components/sales/cart-lines";
-import { DonutConfigDialog } from "@/components/sales/donut-config-dialog";
 import { SaleHistorySheet } from "@/components/sales/sale-history-sheet";
 import { SaleSuccessDialog } from "@/components/sales/sale-success-dialog";
 import { PaymentMethodPicker } from "@/components/shared/payment-method-picker";
@@ -37,18 +36,15 @@ import {
   useStore,
 } from "@/lib/hooks";
 import { useCartStore } from "@/lib/cart-store";
-import { cartDonutCount, cartSubtotal, findProduct, resizeDonuts } from "@/lib/calc";
+import { cartItemCount, cartSubtotal } from "@/lib/calc";
 import { formatRupiah } from "@/lib/format";
-import type { CartLine, Product, Sale, StockShortage } from "@/lib/types";
+import type { Product, Sale, StockShortage } from "@/lib/types";
 
 export default function PenjualanPage() {
   const { data, isLoading, isError, refetch } = useStore();
   const { lines, paymentMethod, setLines, setPaymentMethod, clear } = useCartStore();
   const createSale = useCreateSale();
 
-  const [configOpen, setConfigOpen] = useState(false);
-  const [configProduct, setConfigProduct] = useState<Product | null>(null);
-  const [editingLine, setEditingLine] = useState<CartLine | undefined>(undefined);
   const [cartOpen, setCartOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
@@ -58,49 +54,34 @@ export default function PenjualanPage() {
   const [conflictOpen, setConflictOpen] = useState(false);
 
   const products = data?.products ?? [];
-  const flavors = data?.flavors ?? [];
-  const toppings = data?.toppings ?? [];
   const total = cartSubtotal(products, lines);
-  const donutCount = cartDonutCount(products, lines);
+  const itemCount = cartItemCount(lines);
 
-  const openAdd = (product: Product) => {
-    setEditingLine(undefined);
-    setConfigProduct(product);
-    setConfigOpen(true);
-  };
+  const addProduct = (product: Product) => {
+    const existing = lines.find((line) => line.productId === product.id);
 
-  const openEdit = (line: CartLine) => {
-    const product = findProduct(products, line.productId);
-    if (!product) return;
-    setEditingLine(line);
-    setConfigProduct(product);
-    setConfigOpen(true);
-  };
-
-  const handleConfigSave = (line: CartLine) => {
-    if (editingLine) {
-      setLines(lines.map((item) => (item.id === line.id ? line : item)));
-    } else {
-      setLines([...lines, line]);
+    if (existing) {
+      setLines(
+        lines.map((line) =>
+          line.id === existing.id ? { ...line, quantity: line.quantity + 1 } : line
+        )
+      );
+      return;
     }
-    setEditingLine(undefined);
+
+    setLines([
+      ...lines,
+      {
+        id: `line-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        productId: product.id,
+        quantity: 1,
+      },
+    ]);
   };
 
   const handleQuantityChange = (lineId: string, quantity: number) => {
     setLines(
-      lines.map((line) => {
-        if (line.id !== lineId) return line;
-        const product = findProduct(products, line.productId);
-        if (!product) return line;
-        const target = product.donutCount * quantity;
-        const fallback = flavors.find((flavor) => flavor.active)?.id ?? flavors[0]?.id ?? "";
-
-        return {
-          ...line,
-          quantity,
-          donuts: resizeDonuts(line.donuts, target, fallback),
-        };
-      })
+      lines.map((line) => (line.id === lineId ? { ...line, quantity } : line))
     );
   };
 
@@ -119,7 +100,6 @@ export default function PenjualanPage() {
         items: lines.map((line) => ({
           productId: line.productId,
           quantity: line.quantity,
-          donuts: line.donuts,
         })),
         paymentMethod,
       });
@@ -147,7 +127,7 @@ export default function PenjualanPage() {
             Keranjang
           </p>
           <p className="mt-0.5 text-sm font-bold text-foreground">
-            {lines.length} item · {donutCount} donat
+            {lines.length} baris · {itemCount} item
           </p>
         </div>
         {lines.length > 0 ? (
@@ -166,10 +146,7 @@ export default function PenjualanPage() {
       <CartLines
         lines={lines}
         products={products}
-        flavors={flavors}
-        toppings={toppings}
         onQuantityChange={handleQuantityChange}
-        onEdit={openEdit}
         onRemove={handleRemove}
         disabled={createSale.isPending}
         className="min-h-0 flex-1 overflow-y-auto pr-0.5"
@@ -219,7 +196,7 @@ export default function PenjualanPage() {
       <PageHeader
         eyebrow="Kasir"
         title="Penjualan"
-        description="Pilih donat atau paket, atur rasa dan topping, lalu simpan transaksi."
+        description="Pilih produk satuan atau paket, atur jumlahnya, lalu simpan transaksi."
         actions={
           <Button
             type="button"
@@ -259,8 +236,8 @@ export default function PenjualanPage() {
           <div className="flex flex-col gap-4">
             <ProductPicker
               products={products}
-              flavors={flavors}
-              onSelect={openAdd}
+              stocks={data.stocks}
+              onSelect={addProduct}
             />
             <div className="h-14 md:hidden" />
           </div>
@@ -281,7 +258,7 @@ export default function PenjualanPage() {
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-deep py-2 pr-2 pl-4 text-cream shadow-lifted">
             <div>
               <p className="text-[0.6rem] font-bold tracking-[0.12em] text-cream/60 uppercase">
-                {lines.length} item · {donutCount} donat
+                {lines.length} baris · {itemCount} item
               </p>
               <p className="money text-sm font-extrabold">{formatRupiah(total)}</p>
             </div>
@@ -297,17 +274,6 @@ export default function PenjualanPage() {
           </div>
         </div>
       ) : null}
-
-      <DonutConfigDialog
-        open={configOpen}
-        onOpenChange={setConfigOpen}
-        product={configProduct}
-        initial={editingLine}
-        flavors={flavors}
-        toppings={toppings}
-        stock={data?.stock ?? {}}
-        onSave={handleConfigSave}
-      />
 
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
         <SheetContent side="bottom" className="max-h-[88dvh] gap-0">
@@ -325,8 +291,6 @@ export default function PenjualanPage() {
         open={historyOpen}
         onOpenChange={setHistoryOpen}
         sales={data?.sales ?? []}
-        flavors={flavors}
-        toppings={toppings}
       />
 
       <SaleSuccessDialog

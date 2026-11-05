@@ -38,7 +38,7 @@ export function SaleSuccessDialog({
           <DialogHeader className="mt-3 items-center gap-1 text-center">
             <DialogTitle className="text-xl">Penjualan tersimpan</DialogTitle>
             <DialogDescription>
-              Stok donat sudah diperbarui dan transaksi masuk ke laporan.
+              Stok produk sudah diperbarui dan transaksi masuk ke laporan.
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -53,7 +53,8 @@ export function SaleSuccessDialog({
           <div className="mt-2 flex items-center justify-between border-t border-dashed border-border pt-2 text-[0.68rem] text-muted-foreground">
             <span>{sale.code}</span>
             <span>
-              {sale.donutCount} donat · {paymentMethodLabel[sale.paymentMethod]}
+              {sale.items.reduce((total, item) => total + item.quantity, 0)} item ·{" "}
+              {paymentMethodLabel[sale.paymentMethod]}
             </span>
           </div>
         </div>

@@ -49,15 +49,15 @@ import { cn } from "cn";
 const manageLinks = [
   {
     href: "/stok",
-    label: "Stok donat",
-    description: "Periksa sisa donat polos dan catat penyesuaian.",
+    label: "Stok produk",
+    description: "Periksa sisa stok tiap produk satuan dan catat penyesuaian.",
     icon: Package,
     tone: "brand" as const,
   },
   {
     href: "/produk",
-    label: "Produk & rasa",
-    description: "Atur produk, rasa, topping, dan status aktif.",
+    label: "Produk",
+    description: "Atur produk satuan, paket, dan status aktif.",
     icon: Cake,
     tone: "gold" as const,
   },
@@ -149,13 +149,17 @@ export default function LainnyaPage() {
     );
   }
 
-  const activeFlavors = data.flavors.filter((flavor) => flavor.active);
-  const lowStock = activeFlavors.filter(
-    (flavor) => (data.stock[flavor.id] ?? 0) <= 8
+  const singleProducts = data.products.filter((product) => product.type === "single");
+  const totalStock = singleProducts.reduce(
+    (total, product) => total + (data.stocks[product.id] ?? 0),
+    0
+  );
+  const lowStockCount = singleProducts.filter(
+    (product) => (data.stocks[product.id] ?? 0) <= 8
   ).length;
   const counts: Record<string, string> = {
-    "/stok": `${activeFlavors.length} rasa · ${lowStock} menipis`,
-    "/produk": `${data.products.length} produk · ${data.flavors.length} rasa`,
+    "/stok": `${totalStock} unit · ${lowStockCount > 0 ? `${lowStockCount} menipis` : "aman"}`,
+    "/produk": `${data.products.length} produk`,
     "/biaya": `${data.expenses.length} catatan biaya`,
     "/laporan": "Omzet, biaya, dan laba",
   };
@@ -288,9 +292,10 @@ export default function LainnyaPage() {
           <div className="text-[0.68rem] leading-relaxed text-muted-foreground">
             <p className="font-bold text-foreground">Tentang aplikasi demo</p>
             <p className="mt-1">
-              Data demo disimpan di penyimpanan browser perangkat ini. Data tetap ada
-              saat halaman dimuat ulang, dan kembali ke contoh awal jika penyimpanan
-              browser dibersihkan atau data demo direset.
+              Data demo disimpan di penyimpanan browser perangkat ini saja. Data
+              belum tersinkron antarperangkat, dan dua tab yang terbuka bersamaan
+              bisa saling menimpa perubahan stok. Data kembali ke contoh awal jika
+              penyimpanan browser dibersihkan atau data demo direset.
             </p>
             <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-cream-muted px-2.5 py-1 font-semibold text-cocoa">
               <ShieldCheck size={13} />

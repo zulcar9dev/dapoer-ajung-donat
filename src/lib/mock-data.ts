@@ -1,9 +1,9 @@
 import { addDays, set, startOfDay, subHours } from "date-fns";
+import { itemRequirements } from "./calc";
 import { dayKey } from "./format";
 import type {
-  DonutSelection,
   Expense,
-  Flavor,
+  ID,
   Order,
   OrderPayment,
   OrderStatus,
@@ -13,73 +13,65 @@ import type {
   SaleItem,
   StockAdjustment,
   StoreData,
-  Topping,
 } from "./types";
 
-const FLAVORS: Flavor[] = [
-  { id: "fla-original", name: "Original Gula", color: "#E3A94A", active: true },
-  { id: "fla-cokelat", name: "Cokelat Klasik", color: "#6B4226", active: true },
-  { id: "fla-stroberi", name: "Stroberi", color: "#C85C6A", active: true },
-  { id: "fla-keju", name: "Keju", color: "#EEC55B", active: true },
-  { id: "fla-matcha", name: "Matcha", color: "#7E8E21", active: true },
-  { id: "fla-tiramisu", name: "Tiramisu", color: "#8C6A4F", active: true },
-];
-
-const TOPPINGS: Topping[] = [
-  { id: "top-gula", name: "Gula Halus", active: true },
-  { id: "top-cokelat", name: "Cokelat Serut", active: true },
-  { id: "top-keju", name: "Keju Parut", active: true },
-  { id: "top-kacang", name: "Kacang Cincang", active: true },
-  { id: "top-sprinkle", name: "Sprinkle Warna", active: true },
-  { id: "top-oreo", name: "Oreo Remah", active: true },
-  { id: "top-selai", name: "Selai Stroberi", active: true },
-];
+const DONAT_ID = "prd-donat-polos";
 
 const PRODUCTS: Product[] = [
   {
-    id: "prd-satuan",
-    name: "Donat Satuan",
+    id: DONAT_ID,
+    name: "Donat Polos",
+    category: "Donat",
     type: "single",
-    donutCount: 1,
+    unit: "buah",
     price: 8000,
-    description: "Satu donat polos dengan rasa dan topping pilihan.",
+    description: "Donat polos siap jual. Harga sama untuk semua donat.",
     active: true,
+    components: [],
   },
   {
     id: "prd-paket-4",
     name: "Paket 4",
+    category: "Donat",
     type: "package",
-    donutCount: 4,
+    unit: "paket",
     price: 30000,
-    description: "Empat donat, bebas pilih rasa.",
+    description: "Empat donat polos dalam satu paket.",
     active: true,
+    components: [{ productId: DONAT_ID, quantity: 4 }],
   },
   {
     id: "prd-paket-6",
     name: "Paket 6",
+    category: "Donat",
     type: "package",
-    donutCount: 6,
+    unit: "paket",
     price: 44000,
-    description: "Enam donat untuk ngobrol sore.",
+    description: "Enam donat polos untuk ngobrol sore.",
     active: true,
+    components: [{ productId: DONAT_ID, quantity: 6 }],
   },
   {
     id: "prd-paket-12",
     name: "Paket 12",
+    category: "Donat",
     type: "package",
-    donutCount: 12,
+    unit: "paket",
     price: 84000,
-    description: "Dua belas donat, cocok untuk acara kecil.",
+    description: "Dua belas donat polos, cocok untuk acara kecil.",
     active: true,
+    components: [{ productId: DONAT_ID, quantity: 12 }],
   },
   {
     id: "prd-paket-24",
     name: "Paket Kantor 24",
+    category: "Donat",
     type: "package",
-    donutCount: 24,
+    unit: "paket",
     price: 158000,
-    description: "Dua puluh empat donat untuk rapat atau syukuran.",
+    description: "Dua puluh empat donat polos untuk rapat atau syukuran.",
     active: true,
+    components: [{ productId: DONAT_ID, quantity: 24 }],
   },
 ];
 
@@ -106,8 +98,16 @@ const EXPENSE_NOTES = [
   "Es batu & pelengkap",
 ];
 
-const FLAVOR_WEIGHTS = [30, 22, 15, 14, 10, 9];
-const PRODUCT_IDS = ["prd-satuan", "prd-satuan", "prd-satuan", "prd-paket-6", "prd-paket-6", "prd-paket-4", "prd-paket-12", "prd-paket-24"];
+const PRODUCT_IDS = [
+  DONAT_ID,
+  DONAT_ID,
+  DONAT_ID,
+  "prd-paket-6",
+  "prd-paket-6",
+  "prd-paket-4",
+  "prd-paket-12",
+  "prd-paket-24",
+];
 const METHODS: PaymentMethod[] = ["cash", "cash", "cash", "qris", "qris", "transfer"];
 
 function mulberry32(seed: number) {
@@ -130,33 +130,39 @@ function intBetween(random: () => number, min: number, max: number) {
   return min + Math.floor(random() * (max - min + 1));
 }
 
-function pickFlavor(random: () => number) {
-  const total = FLAVOR_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
-  let ticket = random() * total;
+function makeSaleItem(product: Product, quantity: number): SaleItem {
+  const components =
+    product.type === "single"
+      ? [
+          {
+            productId: product.id,
+            productName: product.name,
+            unit: product.unit,
+            quantity,
+          },
+        ]
+      : product.components.map((component) => {
+          const source = PRODUCTS.find((item) => item.id === component.productId);
 
-  for (let index = 0; index < FLAVORS.length; index += 1) {
-    ticket -= FLAVOR_WEIGHTS[index];
-    if (ticket <= 0) return FLAVORS[index];
-  }
+          return {
+            productId: component.productId,
+            productName: source?.name ?? "Produk",
+            unit: source?.unit ?? "buah",
+            quantity: component.quantity * quantity,
+          };
+        });
 
-  return FLAVORS[0];
-}
-
-function makeDonuts(random: () => number, count: number): DonutSelection[] {
-  return Array.from({ length: count }, () => {
-    const flavor = pickFlavor(random);
-    const toppings: string[] = [];
-
-    if (random() < 0.38) {
-      toppings.push(pick(random, TOPPINGS).id);
-      if (random() < 0.15) {
-        const second = pick(random, TOPPINGS).id;
-        if (!toppings.includes(second)) toppings.push(second);
-      }
-    }
-
-    return { flavorId: flavor.id, toppingIds: toppings };
-  });
+  return {
+    productId: product.id,
+    productName: product.name,
+    category: product.category,
+    productType: product.type,
+    unit: product.unit,
+    unitPrice: product.price,
+    quantity,
+    lineTotal: product.price * quantity,
+    components,
+  };
 }
 
 function buildItems(random: () => number): SaleItem[] {
@@ -168,17 +174,8 @@ function buildItems(random: () => number): SaleItem[] {
     const product = PRODUCTS.find((item) => item.id === productId) ?? PRODUCTS[0];
     const quantity =
       product.type === "single" ? intBetween(random, 1, 4) : random() < 0.18 ? 2 : 1;
-    const donuts = makeDonuts(random, product.donutCount * quantity);
 
-    items.push({
-      productId: product.id,
-      productName: product.name,
-      productType: product.type,
-      unitPrice: product.price,
-      quantity,
-      donuts,
-      lineTotal: product.price * quantity,
-    });
+    items.push(makeSaleItem(product, quantity));
   }
 
   return items;
@@ -186,10 +183,6 @@ function buildItems(random: () => number): SaleItem[] {
 
 function itemsTotal(items: SaleItem[]) {
   return items.reduce((total, item) => total + item.lineTotal, 0);
-}
-
-function itemsDonutCount(items: SaleItem[]) {
-  return items.reduce((total, item) => total + item.donuts.length, 0);
 }
 
 function makeSales(random: () => number, now: Date): Sale[] {
@@ -220,7 +213,6 @@ function makeSales(random: () => number, now: Date): Sale[] {
         at: at.toISOString(),
         items,
         total: itemsTotal(items),
-        donutCount: itemsDonutCount(items),
         paymentMethod: pick(random, METHODS),
         status: "completed",
       });
@@ -284,6 +276,22 @@ function makeOrders(random: () => number, now: Date): Order[] {
       });
     }
 
+    const requirements = itemRequirements(items);
+    const returnedItems =
+      status === "cancelled"
+        ? Object.entries(requirements)
+            .map(([productId, quantity]) => {
+              const product = PRODUCTS.find((item) => item.id === productId);
+              return {
+                productId,
+                productName: product?.name ?? "Produk",
+                unit: product?.unit ?? "buah",
+                quantity: Math.max(0, quantity - 2),
+              };
+            })
+            .filter((item) => item.quantity > 0)
+        : undefined;
+
     return {
       id: `order-${dayKey(date)}-${index}`,
       code: `PSN-${dayKey(date).replaceAll("-", "").slice(4)}-${String(index + 1).padStart(
@@ -312,7 +320,7 @@ function makeOrders(random: () => number, now: Date): Order[] {
       notes:
         random() < 0.35
           ? pick(random, [
-              "Tolong pisahkan toppingnya.",
+              "Tolong pisahkan paketnya.",
               "Diambil sebelum jam 4 sore.",
               "Tulis ucapan selamat ulang tahun.",
               "Jangan terlalu manis.",
@@ -321,15 +329,13 @@ function makeOrders(random: () => number, now: Date): Order[] {
       items,
       subtotal,
       total,
-      donutCount: itemsDonutCount(items),
       status,
       payments,
       completedAt:
         status === "completed" ? subHours(scheduledAt, -1).toISOString() : undefined,
       cancelledAt:
         status === "cancelled" ? subHours(scheduledAt, -2).toISOString() : undefined,
-      returnedDonuts:
-        status === "cancelled" ? Math.max(0, itemsDonutCount(items) - 2) : undefined,
+      returnedItems,
     } satisfies Order;
   });
 }
@@ -369,58 +375,99 @@ export function createSeedData(): StoreData {
   const expenses = makeExpenses(random, now);
 
   const today = dayKey(now);
-  const consumedToday: Record<string, number> = {};
   const adjustments: StockAdjustment[] = [];
+  const todayDeltas: Record<ID, number> = {};
 
-  const addConsumption = (at: string, refCode: string, items: SaleItem[], source: StockAdjustment["source"], reason: string) => {
-    for (const item of items) {
-      for (const donut of item.donuts) {
-        consumedToday[donut.flavorId] = (consumedToday[donut.flavorId] ?? 0) + 1;
-        adjustments.push({
-          id: `adj-${source}-${refCode}-${adjustments.length}`,
-          at,
-          flavorId: donut.flavorId,
-          delta: -1,
-          reason,
-          source,
-          refCode,
-        });
-      }
-    }
+  const productFor = (productId: ID) =>
+    PRODUCTS.find((product) => product.id === productId);
+
+  const addMovement = (
+    productId: ID,
+    at: string,
+    delta: number,
+    reason: string,
+    source: StockAdjustment["source"],
+    refCode: string
+  ) => {
+    const product = productFor(productId);
+    if (!product) return;
+
+    todayDeltas[productId] = (todayDeltas[productId] ?? 0) + delta;
+    adjustments.push({
+      id: `adj-${source}-${refCode}-${productId}-${adjustments.length}`,
+      at,
+      productId,
+      productName: product.name,
+      unit: product.unit,
+      delta,
+      reason,
+      source,
+      refCode,
+    });
   };
 
   for (const sale of sales) {
     if (dayKey(sale.at) !== today) continue;
-    addConsumption(sale.at, sale.code, sale.items, "sale", "Penjualan langsung");
+
+    for (const [productId, quantity] of Object.entries(itemRequirements(sale.items))) {
+      addMovement(
+        productId,
+        sale.at,
+        -quantity,
+        "Penjualan langsung",
+        "sale",
+        sale.code
+      );
+    }
   }
 
   for (const order of orders) {
     if (dayKey(order.createdAt) !== today) continue;
-    addConsumption(order.createdAt, order.code, order.items, "order", "Pesanan baru");
+
+    for (const [productId, quantity] of Object.entries(itemRequirements(order.items))) {
+      addMovement(
+        productId,
+        order.createdAt,
+        -quantity,
+        "Pesanan baru",
+        "order",
+        order.code
+      );
+    }
+
+    if (order.status === "cancelled" && order.returnedItems) {
+      for (const returned of order.returnedItems) {
+        addMovement(
+          returned.productId,
+          order.cancelledAt ?? order.createdAt,
+          returned.quantity,
+          "Pembatalan pesanan",
+          "order-cancel",
+          order.code
+        );
+      }
+    }
   }
 
-  const desiredStock: Record<string, number> = {
-    "fla-original": 34,
-    "fla-cokelat": 22,
-    "fla-stroberi": 14,
-    "fla-keju": 18,
-    "fla-matcha": 8,
-    "fla-tiramisu": 5,
-  };
+  const targetStock = 96;
+  const stocks: Record<ID, number> = {};
+  const stockProducts = PRODUCTS.filter((product) => product.type === "single");
 
-  const stock: Record<string, number> = { ...desiredStock };
+  for (const product of stockProducts) {
+    const opening = targetStock - (todayDeltas[product.id] ?? 0);
+    stocks[product.id] = targetStock;
 
-  for (const flavor of FLAVORS) {
-    const opening = (desiredStock[flavor.id] ?? 0) + (consumedToday[flavor.id] ?? 0);
     adjustments.push({
-      id: `adj-opening-${flavor.id}`,
+      id: `adj-opening-${product.id}`,
       at: set(startOfDay(now), {
         hours: 5,
         minutes: 0,
         seconds: 0,
         milliseconds: 0,
       }).toISOString(),
-      flavorId: flavor.id,
+      productId: product.id,
+      productName: product.name,
+      unit: product.unit,
       delta: opening,
       reason: "Stok awal hari ini",
       source: "opening",
@@ -429,13 +476,11 @@ export function createSeedData(): StoreData {
 
   return {
     storeName: "Dapoer Ajung",
-    flavors: FLAVORS,
-    toppings: TOPPINGS,
     products: PRODUCTS,
     sales,
     orders,
     expenses,
-    stock,
+    stocks,
     adjustments: adjustments.sort((a, b) => b.at.localeCompare(a.at)),
   };
 }

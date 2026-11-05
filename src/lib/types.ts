@@ -1,58 +1,54 @@
 export type ID = string;
 
-export type Flavor = {
-  id: ID;
-  name: string;
-  color: string;
-  active: boolean;
-};
-
-export type Topping = {
-  id: ID;
-  name: string;
-  active: boolean;
-};
-
 export type ProductType = "single" | "package";
+
+export type ProductComponent = {
+  productId: ID;
+  quantity: number;
+};
 
 export type Product = {
   id: ID;
   name: string;
+  category: string;
   type: ProductType;
-  donutCount: number;
+  unit: string;
   price: number;
   description: string;
   active: boolean;
-};
-
-export type DonutSelection = {
-  flavorId: ID;
-  toppingIds: ID[];
+  components: ProductComponent[];
 };
 
 export type CartLine = {
   id: ID;
   productId: ID;
   quantity: number;
-  donuts: DonutSelection[];
 };
 
 export type LineInput = {
   productId: ID;
   quantity: number;
-  donuts: DonutSelection[];
 };
 
 export type PaymentMethod = "cash" | "transfer" | "qris";
 
+export type SaleItemComponent = {
+  productId: ID;
+  productName: string;
+  unit: string;
+  quantity: number;
+};
+
 export type SaleItem = {
   productId: ID;
   productName: string;
+  category: string;
   productType: ProductType;
+  unit: string;
   unitPrice: number;
   quantity: number;
-  donuts: DonutSelection[];
   lineTotal: number;
+  components: SaleItemComponent[];
 };
 
 export type Sale = {
@@ -61,7 +57,6 @@ export type Sale = {
   at: string;
   items: SaleItem[];
   total: number;
-  donutCount: number;
   paymentMethod: PaymentMethod;
   status: "completed" | "cancelled";
   cancelledAt?: string;
@@ -76,6 +71,13 @@ export type OrderPayment = {
   at: string;
   amount: number;
   method: PaymentMethod;
+};
+
+export type ReturnedItem = {
+  productId: ID;
+  productName: string;
+  unit: string;
+  quantity: number;
 };
 
 export type Order = {
@@ -93,12 +95,11 @@ export type Order = {
   items: SaleItem[];
   subtotal: number;
   total: number;
-  donutCount: number;
   status: OrderStatus;
   payments: OrderPayment[];
   completedAt?: string;
   cancelledAt?: string;
-  returnedDonuts?: number;
+  returnedItems?: ReturnedItem[];
 };
 
 export type Expense = {
@@ -121,7 +122,9 @@ export type StockSource =
 export type StockAdjustment = {
   id: ID;
   at: string;
-  flavorId: ID;
+  productId: ID;
+  productName: string;
+  unit: string;
   delta: number;
   reason: string;
   source: StockSource;
@@ -130,13 +133,11 @@ export type StockAdjustment = {
 
 export type StoreData = {
   storeName: string;
-  flavors: Flavor[];
-  toppings: Topping[];
   products: Product[];
   sales: Sale[];
   orders: Order[];
   expenses: Expense[];
-  stock: Record<ID, number>;
+  stocks: Record<ID, number>;
   adjustments: StockAdjustment[];
 };
 
@@ -157,8 +158,9 @@ export type ApiErrorCode =
   | "SERVER";
 
 export type StockShortage = {
-  flavorId: ID;
-  flavorName: string;
+  productId: ID;
+  productName: string;
+  unit: string;
   needed: number;
   available: number;
 };
@@ -186,7 +188,7 @@ export type OrderInput = {
 };
 
 export type StockAdjustInput = {
-  flavorId: ID;
+  productId: ID;
   mode: "add" | "remove" | "set";
   amount: number;
   reason: string;
@@ -195,24 +197,13 @@ export type StockAdjustInput = {
 export type ProductInput = {
   id?: ID;
   name: string;
+  category: string;
   type: ProductType;
-  donutCount: number;
+  unit: string;
   price: number;
   description: string;
   active: boolean;
-};
-
-export type FlavorInput = {
-  id?: ID;
-  name: string;
-  color: string;
-  active: boolean;
-};
-
-export type ToppingInput = {
-  id?: ID;
-  name: string;
-  active: boolean;
+  components: ProductComponent[];
 };
 
 export type ExpenseInput = {

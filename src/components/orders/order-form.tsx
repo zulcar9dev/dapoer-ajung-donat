@@ -18,7 +18,6 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { ProductPicker } from "@/components/sales/product-picker";
 import { CartLines } from "@/components/sales/cart-lines";
-import { DonutConfigDialog } from "@/components/sales/donut-config-dialog";
 import { CurrencyInput } from "@/components/shared/currency-input";
 import { PaymentMethodPicker } from "@/components/shared/payment-method-picker";
 import { StockConflictDialog } from "@/components/shared/stock-conflict-dialog";
@@ -32,12 +31,7 @@ import {
   useCreateOrder,
   useUpdateOrder,
 } from "@/lib/hooks";
-import {
-  cartDonutCount,
-  cartSubtotal,
-  findProduct,
-  resizeDonuts,
-} from "@/lib/calc";
+import { cartItemCount, cartSubtotal } from "@/lib/calc";
 import { formatRupiah } from "@/lib/format";
 import type {
   CartLine,
@@ -61,10 +55,6 @@ function itemsToLines(items: SaleItem[]): CartLine[] {
     id: makeLineId(),
     productId: item.productId,
     quantity: item.quantity,
-    donuts: item.donuts.map((donut) => ({
-      flavorId: donut.flavorId,
-      toppingIds: [...donut.toppingIds],
-    })),
   }));
 }
 
@@ -127,63 +117,35 @@ export function OrderForm({
   const [initialPayment, setInitialPayment] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
 
-  const [configOpen, setConfigOpen] = useState(false);
-  const [configProduct, setConfigProduct] = useState<Product | null>(null);
-  const [editingLine, setEditingLine] = useState<CartLine | undefined>(undefined);
-
   const [errors, setErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [shortages, setShortages] = useState<StockShortage[]>([]);
   const [conflictOpen, setConflictOpen] = useState(false);
 
   const products = store.products;
-  const flavors = store.flavors;
-  const toppings = store.toppings;
   const subtotal = cartSubtotal(products, lines);
-  const donutCount = cartDonutCount(products, lines);
+  const itemCount = cartItemCount(lines);
   const total = subtotal + (fulfillment === "delivery" ? shippingCharged : 0);
   const pending = createOrder.isPending || updateOrder.isPending;
 
-  const openAdd = (product: Product) => {
-    setEditingLine(undefined);
-    setConfigProduct(product);
-    setConfigOpen(true);
-  };
+  const addProduct = (product: Product) => {
+    setLines((current) => {
+      const existing = current.find((line) => line.productId === product.id);
 
-  const openEdit = (line: CartLine) => {
-    const product = findProduct(products, line.productId);
-    if (!product) return;
-    setEditingLine(line);
-    setConfigProduct(product);
-    setConfigOpen(true);
-  };
+      if (existing) {
+        return current.map((line) =>
+          line.id === existing.id ? { ...line, quantity: line.quantity + 1 } : line
+        );
+      }
 
-  const handleConfigSave = (line: CartLine) => {
-    if (editingLine) {
-      setLines(lines.map((item) => (item.id === line.id ? line : item)));
-    } else {
-      setLines([...lines, line]);
-    }
-    setEditingLine(undefined);
+      return [...current, { id: makeLineId(), productId: product.id, quantity: 1 }];
+    });
     setErrors((current) => ({ ...current, items: undefined }));
   };
 
   const handleQuantityChange = (lineId: string, quantity: number) => {
     setLines(
-      lines.map((line) => {
-        if (line.id !== lineId) return line;
-        const product = findProduct(products, line.productId);
-        if (!product) return line;
-        const target = product.donutCount * quantity;
-        const fallback =
-          flavors.find((flavor) => flavor.active)?.id ?? flavors[0]?.id ?? "";
-
-        return {
-          ...line,
-          quantity,
-          donuts: resizeDonuts(line.donuts, target, fallback),
-        };
-      })
+      lines.map((line) => (line.id === lineId ? { ...line, quantity } : line))
     );
   };
 
@@ -235,7 +197,6 @@ export function OrderForm({
       items: lines.map((line) => ({
         productId: line.productId,
         quantity: line.quantity,
-        donuts: line.donuts,
       })),
       initialPayment:
         mode === "create" && initialPayment > 0
@@ -247,7 +208,7 @@ export function OrderForm({
       if (mode === "create") {
         const result = await createOrder.mutateAsync(input);
         toast.success("Pesanan dibuat", {
-          description: "Stok donat sudah dipesan untuk pesanan ini.",
+          description: "Stok produk sudah dipesan untuk pesanan ini.",
         });
         router.push(`/pesanan/${result.order.id}`);
       } else if (order) {
@@ -449,12 +410,12 @@ export function OrderForm({
           <Section
             icon={ShoppingBagOpen}
             title="Item pesanan"
-            description="Pilih produk, lalu atur rasa dan topping setiap donat."
+            description="Pilih produk satuan atau paket, lalu atur jumlahnya."
           >
             <ProductPicker
               products={products}
-              flavors={flavors}
-              onSelect={openAdd}
+              stocks={store.stocks}
+              onSelect={addProduct}
             />
 
             {errors.items ? (
@@ -467,16 +428,13 @@ export function OrderForm({
                   Item dipilih
                 </p>
                 <p className="text-[0.66rem] text-muted-foreground">
-                  {lines.length} item · {donutCount} donat
+                  {lines.length} baris · {itemCount} item
                 </p>
               </div>
               <CartLines
                 lines={lines}
                 products={products}
-                flavors={flavors}
-                toppings={toppings}
                 onQuantityChange={handleQuantityChange}
-                onEdit={openEdit}
                 onRemove={(lineId) =>
                   setLines(lines.filter((line) => line.id !== lineId))
                 }
@@ -593,7 +551,7 @@ export function OrderForm({
             </Button>
 
             <p className="mt-2 text-center text-[0.62rem] leading-relaxed text-muted-foreground">
-              Stok donat langsung dipesan saat pesanan disimpan.
+              Stok produk langsung dipesan saat pesanan disimpan.
             </p>
           </div>
         </aside>
@@ -628,17 +586,6 @@ export function OrderForm({
           </Button>
         </div>
       </div>
-
-      <DonutConfigDialog
-        open={configOpen}
-        onOpenChange={setConfigOpen}
-        product={configProduct}
-        initial={editingLine}
-        flavors={flavors}
-        toppings={toppings}
-        stock={store.stock}
-        onSave={handleConfigSave}
-      />
 
       <StockConflictDialog
         open={conflictOpen}

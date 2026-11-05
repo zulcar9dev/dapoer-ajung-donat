@@ -196,7 +196,7 @@ export default function PesananDetailPage() {
           {order.fulfillment === "delivery" ? "Dikirim kurir" : "Diambil sendiri"}
         </span>
         <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[0.66rem] font-semibold text-muted-foreground ring-1 ring-border">
-          {order.donutCount} donat
+          {order.items.reduce((total, item) => total + item.quantity, 0)} item
         </span>
       </div>
 
@@ -212,11 +212,7 @@ export default function PesananDetailPage() {
               </span>
             </div>
             <div className="mt-3">
-              <OrderItems
-                items={order.items}
-                flavors={data.flavors}
-                toppings={data.toppings}
-              />
+              <OrderItems items={order.items} />
             </div>
 
             <dl className="mt-3 flex flex-col gap-2 border-t border-dashed border-border pt-3 text-xs">
@@ -421,8 +417,15 @@ export default function PesananDetailPage() {
                 <div>
                   <p className="font-bold">Pesanan dibatalkan</p>
                   <p className="mt-0.5 leading-relaxed opacity-80">
-                    {order.returnedDonuts ?? 0} donat dikembalikan ke stok. Pesanan
-                    ini tidak dihitung sebagai omzet.
+                    {order.returnedItems?.length
+                      ? `${order.returnedItems
+                          .map(
+                            (item) =>
+                              `${item.quantity} ${item.unit} ${item.productName}`
+                          )
+                          .join(", ")} dikembalikan ke stok.`
+                      : "Tidak ada produk yang dikembalikan ke stok."}{" "}
+                    Pesanan ini tidak dihitung sebagai omzet.
                   </p>
                 </div>
               </div>
@@ -474,7 +477,6 @@ export default function PesananDetailPage() {
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         order={order}
-        flavors={data.flavors}
       />
 
       <AlertDialog open={completeOpen} onOpenChange={setCompleteOpen}>
@@ -485,7 +487,7 @@ export default function PesananDetailPage() {
             </span>
             <AlertDialogTitle>Selesaikan pesanan ini?</AlertDialogTitle>
             <AlertDialogDescription>
-              Pesanan {order.code} akan masuk laporan sebagai penjualan. Stok donat
+              Pesanan {order.code} akan masuk laporan sebagai penjualan. Stok produk
               tidak dikurangi lagi karena sudah dipesan saat pesanan dibuat.
             </AlertDialogDescription>
           </AlertDialogHeader>

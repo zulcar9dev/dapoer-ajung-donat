@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import { FlavorDot } from "@/components/shared/flavor-dot";
+import { IconBubble } from "@/components/shared/icon-bubble";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,19 +33,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import {
-  showApiError,
-  useAdjustStock,
-  useStore,
-} from "@/lib/hooks";
-import { reservedByFlavor, stockStatus } from "@/lib/calc";
-import {
-  dayKey,
-  formatDateLong,
-  formatTime,
-  stockSourceLabel,
-} from "@/lib/format";
-import type { Flavor, StockAdjustInput, StoreData } from "@/lib/types";
+import { showApiError, useAdjustStock, useStore } from "@/lib/hooks";
+import { reservedStock, stockStatus } from "@/lib/calc";
+import { dayKey, formatDateLong, formatTime, stockSourceLabel } from "@/lib/format";
+import type { ID, Product, StockAdjustInput, StoreData } from "@/lib/types";
 import { cn } from "cn";
 
 type AdjustMode = StockAdjustInput["mode"];
@@ -54,19 +45,15 @@ export default function StokPage() {
   const { data, isLoading, isError, refetch } = useStore();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
-  const [adjustFlavor, setAdjustFlavor] = useState<Flavor | null>(null);
   const [adjustMode, setAdjustMode] = useState<AdjustMode>("add");
+  const [adjustProductId, setAdjustProductId] = useState<ID | null>(null);
 
   if (isLoading) {
     return (
       <div className="flex flex-col gap-5">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-28 rounded-2xl" />
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-40 rounded-2xl" />
-          ))}
-        </div>
+        <Skeleton className="h-56 rounded-2xl" />
       </div>
     );
   }
@@ -90,22 +77,22 @@ export default function StokPage() {
     );
   }
 
-  const flavors = data.flavors.filter((flavor) => flavor.active);
-  const reserved = reservedByFlavor(data.orders);
-  const totalStock = flavors.reduce(
-    (total, flavor) => total + (data.stock[flavor.id] ?? 0),
+  const singles = data.products.filter((product) => product.type === "single");
+  const reserved = reservedStock(data.orders);
+  const totalStock = singles.reduce(
+    (total, product) => total + (data.stocks[product.id] ?? 0),
     0
   );
-  const totalReserved = Object.values(reserved).reduce(
-    (total, quantity) => total + quantity,
+  const totalReserved = singles.reduce(
+    (total, product) => total + (reserved[product.id] ?? 0),
     0
   );
-  const lowStock = flavors.filter(
-    (flavor) => stockStatus(data.stock[flavor.id] ?? 0) !== "ok"
-  );
+  const lowCount = singles.filter(
+    (product) => stockStatus(data.stocks[product.id] ?? 0) !== "ok"
+  ).length;
 
-  const openAdjust = (flavor: Flavor, mode: AdjustMode) => {
-    setAdjustFlavor(flavor);
+  const openAdjust = (productId: ID, mode: AdjustMode) => {
+    setAdjustProductId(productId);
     setAdjustMode(mode);
     setAdjustOpen(true);
   };
@@ -114,8 +101,8 @@ export default function StokPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         eyebrow="Kelola"
-        title="Stok donat polos"
-        description="Stok dihitung per rasa. Sisa hari ini otomatis dibawa ke hari berikutnya."
+        title="Stok produk"
+        description="Stok dicatat per produk satuan. Paket tidak punya stok sendiri; ketersediaannya dihitung dari isi paket."
         actions={
           <>
             <Button
@@ -128,10 +115,8 @@ export default function StokPage() {
             </Button>
             <Button
               type="button"
-              onClick={() => {
-                if (flavors[0]) openAdjust(flavors[0], "add");
-              }}
-              disabled={!flavors.length}
+              onClick={() => openAdjust(singles[0]?.id ?? "", "add")}
+              disabled={!singles.length}
             >
               <Plus size={16} weight="bold" />
               Sesuaikan stok
@@ -143,10 +128,13 @@ export default function StokPage() {
       <section className="grid gap-2.5 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4">
           <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-            Total tersedia
+            Total stok satuan
           </p>
           <p className="money mt-1 text-2xl font-extrabold text-brand-deep">
-            {totalStock} <span className="text-sm font-bold text-muted-foreground">donat</span>
+            {totalStock}{" "}
+            <span className="text-sm font-bold text-muted-foreground">
+              unit
+            </span>
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
@@ -155,131 +143,51 @@ export default function StokPage() {
           </p>
           <p className="money mt-1 text-2xl font-extrabold text-foreground">
             {totalReserved}{" "}
-            <span className="text-sm font-bold text-muted-foreground">donat</span>
+            <span className="text-sm font-bold text-muted-foreground">
+              unit
+            </span>
           </p>
         </div>
         <div
           className={cn(
             "rounded-2xl border p-4",
-            lowStock.length
+            lowCount > 0
               ? "border-gold/40 bg-gold-soft/50"
               : "border-border bg-card"
           )}
         >
           <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-            Rasa menipis
+            Produk perlu perhatian
           </p>
           <p
             className={cn(
-              "money mt-1 text-2xl font-extrabold",
-              lowStock.length ? "text-[#7c5a12]" : "text-success"
+              "mt-1 flex items-center gap-1.5 text-lg font-extrabold",
+              lowCount > 0 ? "text-[#7c5a12]" : "text-success"
             )}
           >
-            {lowStock.length}{" "}
-            <span className="text-sm font-bold text-muted-foreground">rasa</span>
+            {lowCount > 0 ? <WarningCircle size={18} weight="fill" /> : null}
+            {lowCount > 0 ? `${lowCount} produk` : "Aman"}
           </p>
         </div>
       </section>
 
-      {flavors.length === 0 ? (
+      {singles.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="Belum ada rasa aktif"
-          description="Tambahkan rasa di halaman Produk agar stok bisa dicatat."
+          title="Belum ada produk satuan"
+          description="Tambahkan produk satuan lebih dulu di halaman Produk agar stok bisa dicatat."
         />
       ) : (
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {flavors.map((flavor) => {
-            const quantity = data.stock[flavor.id] ?? 0;
-            const ordered = reserved[flavor.id] ?? 0;
-            const status = stockStatus(quantity);
-            const max = Math.max(
-              ...flavors.map((item) => data.stock[item.id] ?? 0),
-              1
-            );
-            const percentage = Math.max(3, Math.round((quantity / max) * 100));
-
-            return (
-              <div
-                key={flavor.id}
-                className="rounded-2xl border border-border bg-card p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <FlavorDot color={flavor.color} size="lg" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-foreground">
-                        {flavor.name}
-                      </p>
-                      <p className="text-[0.64rem] text-muted-foreground">
-                        Stok tersedia
-                      </p>
-                    </div>
-                  </div>
-                  <p
-                    className={cn(
-                      "money text-2xl font-extrabold",
-                      status === "empty"
-                        ? "text-brick"
-                        : status === "low"
-                          ? "text-[#7c5a12]"
-                          : "text-foreground"
-                    )}
-                  >
-                    {quantity}
-                  </p>
-                </div>
-
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream-muted">
-                  <div
-                    className={cn(
-                      "h-full rounded-full",
-                      status === "empty"
-                        ? "bg-brick"
-                        : status === "low"
-                          ? "bg-gold"
-                          : "bg-brand"
-                    )}
-                    style={{ width: `${percentage}%` }}
-                  />
-                </div>
-
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[0.64rem] text-muted-foreground">
-                      {ordered > 0 ? `${ordered} dipesan` : "Belum dipesan"}
-                    </p>
-                    {status !== "ok" ? (
-                      <p className="flex items-center gap-1 text-[0.62rem] font-semibold text-[#7c5a12]">
-                        <WarningCircle size={11} />
-                        {status === "empty" ? "Stok habis" : "Perlu tambah stok"}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      onClick={() => openAdjust(flavor, "remove")}
-                      aria-label={`Kurangi stok ${flavor.name}`}
-                    >
-                      <Minus size={14} weight="bold" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="soft"
-                      size="icon-sm"
-                      onClick={() => openAdjust(flavor, "add")}
-                      aria-label={`Tambah stok ${flavor.name}`}
-                    >
-                      <Plus size={14} weight="bold" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div className="flex flex-col gap-2.5">
+          {singles.map((product) => (
+            <StockRow
+              key={product.id}
+              product={product}
+              quantity={data.stocks[product.id] ?? 0}
+              reserved={reserved[product.id] ?? 0}
+              onAdjust={openAdjust}
+            />
+          ))}
         </div>
       )}
 
@@ -288,19 +196,19 @@ export default function StokPage() {
         <p>
           Pesanan yang masih baru atau siap sudah mengurangi stok saat dibuat.
           Angka &ldquo;dipesan&rdquo; hanya informasi, bukan pengurangan tambahan.
+          Penjualan paket mengurangi stok setiap produk isi sesuai komposisinya.
         </p>
       </div>
 
-      {adjustFlavor ? (
+      {adjustOpen ? (
         <AdjustStockDialog
-          key={`${adjustFlavor.id}-${adjustMode}`}
           open={adjustOpen}
           onOpenChange={setAdjustOpen}
           store={data}
-          flavor={adjustFlavor}
+          productId={adjustProductId ?? singles[0]?.id ?? ""}
           mode={adjustMode}
           onModeChange={setAdjustMode}
-          onFlavorChange={setAdjustFlavor}
+          onProductChange={setAdjustProductId}
         />
       ) : null}
 
@@ -313,44 +221,149 @@ export default function StokPage() {
   );
 }
 
+function StockRow({
+  product,
+  quantity,
+  reserved,
+  onAdjust,
+}: {
+  product: Product;
+  quantity: number;
+  reserved: number;
+  onAdjust: (productId: ID, mode: AdjustMode) => void;
+}) {
+  const status = stockStatus(quantity);
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-start gap-3">
+        <IconBubble icon={Package} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-foreground">
+                {product.name}
+              </p>
+              <p className="text-[0.66rem] text-muted-foreground">
+                {product.category} · satuan {product.unit}
+              </p>
+              <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
+                {reserved > 0
+                  ? `${reserved} ${product.unit} dipesan pesanan aktif`
+                  : "Belum ada pesanan aktif"}
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p
+                className={cn(
+                  "money text-3xl font-extrabold",
+                  status === "empty"
+                    ? "text-brick"
+                    : status === "low"
+                      ? "text-[#7c5a12]"
+                      : "text-foreground"
+                )}
+              >
+                {quantity}
+              </p>
+              <p className="text-[0.6rem] font-bold text-muted-foreground">
+                {product.unit}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream-muted">
+            <div
+              className={cn(
+                "h-full rounded-full",
+                status === "empty"
+                  ? "bg-brick"
+                  : status === "low"
+                    ? "bg-gold"
+                    : "bg-brand"
+              )}
+              style={{
+                width: `${Math.max(3, Math.min(100, Math.round((quantity / 120) * 100)))}%`,
+              }}
+            />
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-border pt-3">
+            <p className="min-w-0 text-[0.64rem] text-muted-foreground">
+              {status === "ok"
+                ? "Stok masih aman untuk penjualan hari ini."
+                : status === "empty"
+                  ? "Stok habis. Tambah stok sebelum berjualan."
+                  : "Stok menipis. Segera tambah stok."}
+            </p>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={() => onAdjust(product.id, "remove")}
+                aria-label={`Kurangi stok ${product.name}`}
+              >
+                <Minus size={14} weight="bold" />
+              </Button>
+              <Button
+                type="button"
+                variant="soft"
+                size="icon-sm"
+                onClick={() => onAdjust(product.id, "add")}
+                aria-label={`Tambah stok ${product.name}`}
+              >
+                <Plus size={14} weight="bold" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AdjustStockDialog({
   open,
   onOpenChange,
   store,
-  flavor,
+  productId,
   mode,
   onModeChange,
-  onFlavorChange,
+  onProductChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   store: StoreData;
-  flavor: Flavor;
+  productId: ID;
   mode: AdjustMode;
   onModeChange: (mode: AdjustMode) => void;
-  onFlavorChange: (flavor: Flavor) => void;
+  onProductChange: (productId: ID) => void;
 }) {
   const adjustStock = useAdjustStock();
   const [amount, setAmount] = useState(0);
   const [reason, setReason] = useState("");
 
-  const current = store.stock[flavor.id] ?? 0;
+  const singles = store.products.filter((product) => product.type === "single");
+  const product = singles.find((item) => item.id === productId) ?? singles[0];
+  const current = product ? (store.stocks[product.id] ?? 0) : 0;
   const result =
     mode === "add" ? current + amount : mode === "remove" ? current - amount : amount;
-  const invalid = result < 0 || amount < 0 || reason.trim().length < 3;
+  const invalid =
+    !product || result < 0 || amount < 0 || reason.trim().length < 3;
 
   const handleSave = async () => {
-    if (invalid) return;
+    if (invalid || !product) return;
 
     try {
       await adjustStock.mutateAsync({
-        flavorId: flavor.id,
+        productId: product.id,
         mode,
         amount,
         reason,
       });
       toast.success("Stok diperbarui", {
-        description: `${flavor.name} sekarang ${result} donat.`,
+        description: `${product.name} sekarang ${result} ${product.unit}.`,
       });
       onOpenChange(false);
     } catch (error) {
@@ -364,39 +377,38 @@ function AdjustStockDialog({
         <DialogHeader>
           <DialogTitle>Sesuaikan stok</DialogTitle>
           <DialogDescription>
-            Catat perubahan stok donat polos beserta alasannya.
+            Catat perubahan stok produk satuan beserta alasannya.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="stock-flavor">Rasa</Label>
+            <Label htmlFor="stock-product">Produk</Label>
             <select
-              id="stock-flavor"
-              value={flavor.id}
-              onChange={(event) => {
-                const next = store.flavors.find(
-                  (item) => item.id === event.target.value
-                );
-                if (next) onFlavorChange(next);
-              }}
-              className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              id="stock-product"
+              value={product?.id ?? ""}
+              onChange={(event) => onProductChange(event.target.value)}
+              className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
             >
-              {store.flavors
-                .filter((item) => item.active)
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
+              {singles.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.unit})
+                </option>
+              ))}
             </select>
-            <p className="text-[0.66rem] text-muted-foreground">
-              Stok saat ini {current} donat.
-            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-cream-muted/40 px-3.5 py-2.5 text-xs">
+            <span className="text-muted-foreground">Stok saat ini </span>
+            <span className="money font-extrabold text-foreground">
+              {current} {product?.unit ?? "unit"}
+            </span>
           </div>
 
           <div>
-            <p className="mb-1.5 text-xs font-bold text-foreground">Jenis perubahan</p>
+            <p className="mb-1.5 text-xs font-bold text-foreground">
+              Jenis perubahan
+            </p>
             <div className="grid grid-cols-3 gap-1.5">
               {(
                 [
@@ -424,7 +436,9 @@ function AdjustStockDialog({
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="stock-amount">
-              {mode === "set" ? "Jumlah stok baru" : "Jumlah donat"}
+              {mode === "set"
+                ? "Jumlah stok baru"
+                : `Jumlah ${product?.unit ?? "unit"}`}
             </Label>
             <Input
               id="stock-amount"
@@ -445,7 +459,7 @@ function AdjustStockDialog({
               id="stock-reason"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Contoh: produksi pagi, donat rusak"
+              placeholder="Contoh: produksi pagi, produk rusak"
             />
           </div>
 
@@ -456,7 +470,9 @@ function AdjustStockDialog({
             )}
           >
             <span className="text-muted-foreground">Stok setelah disimpan</span>
-            <span className="money font-extrabold">{result} donat</span>
+            <span className="money font-extrabold">
+              {result} {product?.unit ?? "unit"}
+            </span>
           </div>
         </div>
 
@@ -491,10 +507,6 @@ function StockHistorySheet({
   onOpenChange: (open: boolean) => void;
   store: StoreData;
 }) {
-  const flavorMap = useMemo(
-    () => new Map(store.flavors.map((flavor) => [flavor.id, flavor])),
-    [store.flavors]
-  );
   const adjustments = useMemo(
     () =>
       [...store.adjustments]
@@ -523,7 +535,6 @@ function StockHistorySheet({
           ) : (
             <div className="flex flex-col gap-2">
               {adjustments.map((adjustment, index) => {
-                const flavor = flavorMap.get(adjustment.flavorId);
                 const previous = adjustments[index - 1];
                 const showDay =
                   !previous || dayKey(previous.at) !== dayKey(adjustment.at);
@@ -536,10 +547,10 @@ function StockHistorySheet({
                       </p>
                     ) : null}
                     <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-3">
-                      {flavor ? <FlavorDot color={flavor.color} /> : null}
+                      <IconBubble icon={Package} size="sm" tone="cocoa" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-bold text-foreground">
-                          {flavor?.name ?? "Rasa dihapus"}
+                          {adjustment.productName}
                         </p>
                         <p className="truncate text-[0.64rem] text-muted-foreground">
                           {adjustment.reason} · {stockSourceLabel[adjustment.source]}
@@ -556,7 +567,7 @@ function StockHistorySheet({
                         )}
                       >
                         {adjustment.delta > 0 ? "+" : ""}
-                        {adjustment.delta}
+                        {adjustment.delta} {adjustment.unit}
                       </span>
                     </div>
                   </div>
