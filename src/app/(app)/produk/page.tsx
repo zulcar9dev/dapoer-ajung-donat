@@ -345,7 +345,7 @@ function ProductForm({
             id="product-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Contoh: Donat Polos atau Paket 6"
+            placeholder="Contoh: Donat atau Paket 6"
           />
         </div>
 

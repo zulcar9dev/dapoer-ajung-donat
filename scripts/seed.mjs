@@ -30,13 +30,13 @@ const admin = createAdminClient({ baseUrl: URL, apiKey: API_KEY });
 
 const CATALOG = [
   {
-    key: "donat-polos",
-    name: "Donat Polos",
+    key: "donat",
+    name: "Donat",
     category: "Donat",
     type: "single",
     unit: "buah",
     price: 8000,
-    description: "Donat polos siap jual. Harga sama untuk semua donat.",
+    description: "Donat siap jual. Harga sama untuk semua donat.",
     quantity: 0,
   },
   {
@@ -46,7 +46,7 @@ const CATALOG = [
     type: "package",
     unit: "paket",
     price: 30000,
-    description: "Empat donat polos dalam satu paket.",
+    description: "Empat donat dalam satu paket.",
     quantity: 4,
   },
   {
@@ -56,7 +56,7 @@ const CATALOG = [
     type: "package",
     unit: "paket",
     price: 44000,
-    description: "Enam donat polos untuk ngobrol sore.",
+    description: "Enam donat untuk ngobrol sore.",
     quantity: 6,
   },
   {
@@ -66,7 +66,7 @@ const CATALOG = [
     type: "package",
     unit: "paket",
     price: 84000,
-    description: "Dua belas donat polos, cocok untuk acara kecil.",
+    description: "Dua belas donat, cocok untuk acara kecil.",
     quantity: 12,
   },
   {
@@ -76,7 +76,7 @@ const CATALOG = [
     type: "package",
     unit: "paket",
     price: 158000,
-    description: "Dua puluh empat donat polos untuk rapat atau syukuran.",
+    description: "Dua puluh empat donat untuk rapat atau syukuran.",
     quantity: 24,
   },
 ];
@@ -211,6 +211,25 @@ async function ensureProducts(storeId, categoryId) {
   // Produk satuan dulu agar paket bisa merujuknya.
   const single = CATALOG.find((item) => item.type === "single");
   let donat = byName.get(single.name);
+
+  // Pertahankan ID Donat Polos yang sudah ada agar komposisi paket tetap terhubung.
+  if (!donat) {
+    const legacyDonat = byName.get("Donat Polos");
+    if (legacyDonat) {
+      must(
+        await admin.database
+          .from("products")
+          .update({ name: single.name, description: single.description })
+          .eq("id", legacyDonat.id)
+          .eq("store_id", storeId),
+        "Ubah nama produk donat"
+      );
+      donat = { ...legacyDonat, name: single.name };
+      byName.delete("Donat Polos");
+      byName.set(single.name, donat);
+      console.log(`Nama produk diperbarui: ${single.name}`);
+    }
+  }
 
   if (!donat) {
     const created = must(

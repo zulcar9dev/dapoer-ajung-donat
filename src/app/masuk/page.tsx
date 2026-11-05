@@ -11,10 +11,10 @@ import {
   CircleNotch,
   Eye,
   EyeSlash,
-  Storefront,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Logo, Wordmark } from "@/components/brand/logo";
+import { LoginBackdrop } from "@/components/brand/login-backdrop";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -72,20 +72,27 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-cream lg:grid lg:grid-cols-[1.05fr_1fr]">
+    <div className="flex min-h-dvh flex-col bg-cream lg:grid lg:grid-cols-[1.05fr_1fr]">
+      <section className="relative overflow-hidden rounded-b-3xl bg-brand-deep px-5 pt-7 pb-8 text-cream sm:px-8 sm:pb-10 lg:hidden">
+        <LoginBackdrop priority />
+
+        <div className="relative flex items-center gap-3 sm:gap-4">
+          <Logo size={44} priority />
+          <Wordmark className="text-cream" subtitleClassName="text-cream/60" />
+        </div>
+
+        <h1 className="relative mt-6 max-w-sm font-heading text-[1.9rem] leading-[1.08] font-extrabold tracking-tight text-cream sm:max-w-md sm:text-[2.3rem]">
+          Catatan rapi,
+          <br />
+          jualan lancar.
+        </h1>
+        <p className="relative mt-2 max-w-xs text-[0.8rem] leading-relaxed text-cream/75 sm:max-w-sm sm:text-[0.9rem]">
+          Penjualan, pesanan, stok, dan laba Dapoer Ajung dalam satu tempat.
+        </p>
+      </section>
+
       <section className="relative hidden overflow-hidden bg-brand-deep p-12 text-cream lg:flex lg:flex-col lg:justify-between xl:p-16">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-24 -right-24 size-[420px] rounded-full border border-cream/10"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-8 -right-8 size-[280px] rounded-full border border-cream/10"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-32 -left-24 size-[380px] rounded-full bg-brand/40 blur-3xl"
-        />
+        <LoginBackdrop priority />
 
         <div className="relative flex items-center gap-3">
           <Logo size={52} priority />
@@ -93,16 +100,12 @@ export default function LoginPage() {
         </div>
 
         <div className="relative max-w-lg">
-          <span className="inline-flex items-center gap-2 rounded-full bg-cream/10 px-3 py-1.5 text-[0.68rem] font-bold tracking-[0.16em] text-cream/80 uppercase ring-1 ring-cream/10">
-            <Storefront size={14} />
-            Ruang kerja toko donat
-          </span>
-          <h1 className="mt-6 font-heading text-4xl leading-[1.08] font-extrabold tracking-tight text-cream xl:text-[3.15rem]">
+          <h1 className="font-heading text-4xl leading-[1.08] font-extrabold tracking-tight text-cream xl:text-[3.15rem]">
             Catatan rapi,
             <br />
             jualan lancar.
           </h1>
-          <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed text-cream/70">
+          <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed text-cream/75">
             Satu tempat untuk penjualan harian, pesanan mendatang, stok produk, dan
             perkiraan laba Dapoer Ajung.
           </p>
@@ -121,19 +124,18 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        <div className="relative flex items-center gap-3 text-[0.7rem] text-cream/45">
+        <div className="relative flex items-center gap-3 text-[0.7rem] text-cream/65">
           <span className="h-px w-8 bg-cream/25" />
-          Dapoer Ajung · MVP 2026 · Selalu online
+          Dapoer Ajung, MVP 2026, selalu online
         </div>
       </section>
 
-      <section className="flex min-h-dvh flex-col justify-center px-5 py-10 sm:px-10 lg:px-14">
-        <div className="mx-auto w-full max-w-[26rem]">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Logo size={46} priority />
-            <Wordmark />
-          </div>
-
+      <section className="relative flex flex-1 flex-col justify-start overflow-hidden px-5 py-8 sm:px-10 sm:py-12 lg:justify-center lg:px-14 lg:py-10">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-gold/10 blur-3xl"
+        />
+        <div className="relative mx-auto w-full max-w-[26rem]">
           <p className="text-[0.68rem] font-bold tracking-[0.2em] text-brand uppercase">
             Masuk ke toko
           </p>
