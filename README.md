@@ -28,6 +28,16 @@ npm run build            # build produksi
 npm run start            # jalankan hasil build
 ```
 
+## Deployment
+
+Produksi di-host melalui InsForge Deployments (Vercel):
+
+- URL: <https://enx2s6vm.insforge.site>
+- Deploy ulang: `npx -y @insforge/cli deployments deploy .`
+- Cek status: `npx -y @insforge/cli deployments status <id>`
+- Env produksi dikelola dengan `npx -y @insforge/cli deployments env set <KEY> <value>`. Jangan mengandalkan `.env.local` karena file `.env*` tidak ikut diunggah.
+- Wajib: `NEXT_PUBLIC_INSFORGE_URL`, `NEXT_PUBLIC_INSFORGE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, dan `NEXT_PUBLIC_DEMO_MODE=false`. `INSFORGE_API_KEY` tidak dipakai runtime dan tidak boleh disetel di deployment.
+
 ## Setup backend InsForge
 
 1. Buat/link proyek InsForge, lalu salin kredensial ke `.env.local` (lihat `.env.example`).
@@ -42,6 +52,7 @@ Variabel lingkungan penting:
 | `NEXT_PUBLIC_INSFORGE_URL` | URL proyek InsForge |
 | `NEXT_PUBLIC_INSFORGE_ANON_KEY` | Kunci publik untuk browser |
 | `INSFORGE_API_KEY` | Hanya server/seed, jangan dipakai di browser |
+| `NEXT_PUBLIC_SITE_URL` | URL publik aplikasi untuk metadata/Open Graph (`NEXT_PUBLIC_APP_URL` masih didukung sebagai alias) |
 | `NEXT_PUBLIC_DEMO_MODE` | Menampilkan akun demo, mode offline, dan reset data (khusus development) |
 | `NEXT_PUBLIC_DEMO_EMAIL` / `NEXT_PUBLIC_DEMO_PASSWORD` | Akun yang ditampilkan di halaman masuk saat mode demo aktif |
 | `APP_TIMEZONE` | Zona waktu laporan, default `Asia/Makassar` |
