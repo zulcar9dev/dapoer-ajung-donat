@@ -18,16 +18,28 @@ const categories = [
 export function ProductPicker({
   products,
   stocks,
+  reserved,
   onSelect,
   className,
 }: {
   products: Product[];
   stocks: Record<ID, number>;
+  reserved?: Record<ID, number>;
   onSelect: (product: Product) => void;
   className?: string;
 }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<(typeof categories)[number]["id"]>("all");
+
+  const availableStocks = useMemo(() => {
+    if (!reserved) return stocks;
+
+    const result: Record<ID, number> = { ...stocks };
+    for (const [productId, quantity] of Object.entries(reserved)) {
+      result[productId] = Math.max(0, (result[productId] ?? 0) - quantity);
+    }
+    return result;
+  }, [stocks, reserved]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -87,7 +99,7 @@ export function ProductPicker({
       ) : (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {filtered.map((product) => {
-            const availability = packageAvailability(product, stocks);
+            const availability = packageAvailability(product, availableStocks);
             const soldOut = availability < 1;
             const componentSummary =
               product.type === "package"
@@ -96,7 +108,7 @@ export function ProductPicker({
                       const source = products.find(
                         (item) => item.id === component.productId
                       );
-                      return `${component.quantity} × ${source?.name ?? "Produk"}`;
+                      return `${component.quantity} ${source?.unit ?? "unit"} ${source?.name ?? "Produk"}`;
                     })
                     .join(" + ")
                 : "";

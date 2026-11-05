@@ -164,7 +164,7 @@ export default function ProdukPage() {
                       const source = data.products.find(
                         (item) => item.id === component.productId
                       );
-                      return `${component.quantity} × ${source?.name ?? "Produk"}`;
+                      return `${component.quantity} ${source?.unit ?? "unit"} ${source?.name ?? "Produk"}`;
                     })
                     .join(" + ") || "belum diatur"}
                 </p>

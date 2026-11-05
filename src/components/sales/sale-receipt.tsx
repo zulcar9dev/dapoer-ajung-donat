@@ -47,7 +47,10 @@ export function SaleReceipt({
             <p className="text-[0.64rem] leading-relaxed text-muted-foreground/85">
               Stok keluar:{" "}
               {item.components
-                .map((component) => `${component.quantity} ${component.productName}`)
+                .map(
+                  (component) =>
+                    `${component.quantity} ${component.unit} ${component.productName}`
+                )
                 .join(" · ")}
             </p>
           </div>

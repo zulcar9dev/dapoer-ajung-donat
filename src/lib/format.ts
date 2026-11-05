@@ -1,8 +1,5 @@
 import {
   format,
-  isToday,
-  isTomorrow,
-  isYesterday,
   parseISO,
   differenceInCalendarDays,
 } from "date-fns";
@@ -10,6 +7,13 @@ import { id as localeId } from "date-fns/locale";
 import type { OrderStatus, PaymentMethod, PaymentStatus, StockSource } from "./types";
 
 const numberFormatter = new Intl.NumberFormat("id-ID");
+
+const dayKeyFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Makassar",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 export function formatNumber(value: number) {
   return numberFormatter.format(Math.round(value));
@@ -45,7 +49,20 @@ export function toDate(value: Date | string) {
 }
 
 export function dayKey(value: Date | string) {
-  return format(toDate(value), "yyyy-MM-dd");
+  const date = toDate(value);
+  const parts = dayKeyFormatter.formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+export function isTodayWita(value: Date | string) {
+  return dayKey(value) === dayKey(new Date());
+}
+
+export function isTomorrowWita(value: Date | string) {
+  return dayKey(value) === dayKey(new Date(Date.now() + 86_400_000));
 }
 
 export function formatDateLong(value: Date | string) {
@@ -69,13 +86,13 @@ export function formatDateTime(value: Date | string) {
 }
 
 export function formatDayLabel(value: Date | string) {
-  const date = toDate(value);
+  const key = dayKey(value);
 
-  if (isToday(date)) return "Hari ini";
-  if (isTomorrow(date)) return "Besok";
-  if (isYesterday(date)) return "Kemarin";
+  if (key === dayKey(new Date())) return "Hari ini";
+  if (key === dayKey(new Date(Date.now() + 86_400_000))) return "Besok";
+  if (key === dayKey(new Date(Date.now() - 86_400_000))) return "Kemarin";
 
-  return format(date, "EEEE, d MMM", { locale: localeId });
+  return format(toDate(value), "EEEE, d MMM", { locale: localeId });
 }
 
 export function formatSchedule(value: Date | string) {

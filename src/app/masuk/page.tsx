@@ -18,8 +18,7 @@ import { Logo, Wordmark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, demoCredentials } from "@/lib/api";
-import { saveSession } from "@/lib/auth";
+import { api, demoCredentials, isDemoMode } from "@/lib/api";
 
 const schema = z.object({
   email: z
@@ -50,8 +49,8 @@ export default function LoginPage() {
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      email: demoCredentials.email,
-      password: demoCredentials.password,
+      email: isDemoMode ? demoCredentials.email : "",
+      password: isDemoMode ? demoCredentials.password : "",
     },
   });
 
@@ -59,8 +58,7 @@ export default function LoginPage() {
     setServerError(null);
 
     try {
-      const session = await api.login(values.email, values.password);
-      saveSession(session);
+      await api.login(values.email, values.password);
       toast.success("Selamat datang kembali, Ajung.");
       router.replace("/ringkasan");
       router.refresh();
@@ -220,29 +218,31 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 rounded-xl border border-dashed border-border bg-card/60 px-4 py-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
-                Akun demo
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  reset(demoCredentials);
-                  setServerError(null);
-                }}
-                className="text-[0.68rem] font-bold text-brand-deep underline-offset-2 hover:underline"
-              >
-                Isi otomatis
-              </button>
+          {isDemoMode ? (
+            <div className="mt-6 rounded-xl border border-dashed border-border bg-card/60 px-4 py-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+                  Akun demo
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    reset(demoCredentials);
+                    setServerError(null);
+                  }}
+                  className="text-[0.68rem] font-bold text-brand-deep underline-offset-2 hover:underline"
+                >
+                  Isi otomatis
+                </button>
+              </div>
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                <dt className="text-muted-foreground">Email</dt>
+                <dd className="font-semibold text-foreground">{demoCredentials.email}</dd>
+                <dt className="text-muted-foreground">Sandi</dt>
+                <dd className="font-semibold text-foreground">{demoCredentials.password}</dd>
+              </dl>
             </div>
-            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-              <dt className="text-muted-foreground">Email</dt>
-              <dd className="font-semibold text-foreground">{demoCredentials.email}</dd>
-              <dt className="text-muted-foreground">Sandi</dt>
-              <dd className="font-semibold text-foreground">{demoCredentials.password}</dd>
-            </dl>
-          </div>
+          ) : null}
 
           <p className="mt-6 text-center text-[0.68rem] leading-relaxed text-muted-foreground">
             Aplikasi ini membutuhkan koneksi internet. Data tidak tersimpan saat offline.

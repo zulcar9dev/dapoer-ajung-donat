@@ -46,7 +46,7 @@ export function CartLines({
         )
           .map(([productId, quantity]) => {
             const source = products.find((item) => item.id === productId);
-            return `${quantity} ${source?.name ?? "Produk"}`;
+            return `${quantity} ${source?.unit ?? "unit"} ${source?.name ?? "Produk"}`;
           })
           .join(" · ");
 

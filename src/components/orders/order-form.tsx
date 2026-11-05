@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
@@ -31,7 +31,12 @@ import {
   useCreateOrder,
   useUpdateOrder,
 } from "@/lib/hooks";
-import { cartItemCount, cartSubtotal } from "@/lib/calc";
+import {
+  cartItemCount,
+  cartRequirements,
+  cartSubtotal,
+  itemRequirements,
+} from "@/lib/calc";
 import { formatRupiah } from "@/lib/format";
 import type {
   CartLine,
@@ -127,6 +132,24 @@ export function OrderForm({
   const itemCount = cartItemCount(lines);
   const total = subtotal + (fulfillment === "delivery" ? shippingCharged : 0);
   const pending = createOrder.isPending || updateOrder.isPending;
+
+  // Stok pesanan lama sudah terpotong, jadi picker hanya perlu menahan
+  // tambahan kebutuhan keranjang di atas pesanan awal.
+  const pickerReserved = useMemo(() => {
+    const cartNeeds = cartRequirements(products, lines);
+    const originalNeeds = order ? itemRequirements(order.items) : {};
+    const productIds = new Set([
+      ...Object.keys(cartNeeds),
+      ...Object.keys(originalNeeds),
+    ]);
+
+    return Object.fromEntries(
+      [...productIds].map((productId) => [
+        productId,
+        (cartNeeds[productId] ?? 0) - (originalNeeds[productId] ?? 0),
+      ])
+    );
+  }, [products, lines, order]);
 
   const addProduct = (product: Product) => {
     setLines((current) => {
@@ -415,6 +438,7 @@ export function OrderForm({
             <ProductPicker
               products={products}
               stocks={store.stocks}
+              reserved={pickerReserved}
               onSelect={addProduct}
             />
 

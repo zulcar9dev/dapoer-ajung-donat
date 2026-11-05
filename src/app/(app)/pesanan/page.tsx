@@ -3,7 +3,6 @@
 import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { isToday, isTomorrow } from "date-fns";
 import {
   CaretRight,
   ClipboardText,
@@ -23,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStore } from "@/lib/hooks";
 import { orderPaid, orderPaymentStatus } from "@/lib/calc";
-import { formatRupiah, formatSchedule } from "@/lib/format";
+import { formatRupiah, formatSchedule, isTodayWita, isTomorrowWita } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/types";
 import { cn } from "cn";
 
@@ -77,8 +76,8 @@ function PesananContent() {
 
     return orders.filter((order) => {
       const scheduled = new Date(order.scheduledAt);
-      if (dateFilter === "today") return isToday(scheduled);
-      if (dateFilter === "tomorrow") return isTomorrow(scheduled);
+      if (dateFilter === "today") return isTodayWita(scheduled);
+      if (dateFilter === "tomorrow") return isTomorrowWita(scheduled);
       return true;
     });
   }, [data, dateFilter]);

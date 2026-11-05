@@ -34,8 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { clearSession } from "@/lib/auth";
-import { setSimulatedOffline } from "@/lib/api";
+import { api, isDemoMode, setSimulatedOffline } from "@/lib/api";
 import { useCartStore } from "@/lib/cart-store";
 import {
   showApiError,
@@ -95,12 +94,13 @@ export default function LainnyaPage() {
   const [resetOpen, setResetOpen] = useState(false);
 
   const handleLogout = () => {
-    clearSession();
     setSimulatedOffline(false);
     clearCart();
-    toast.success("Kamu sudah keluar.");
-    router.replace("/masuk");
-    router.refresh();
+    void api.logout().finally(() => {
+      toast.success("Kamu sudah keluar.");
+      router.replace("/masuk");
+      router.refresh();
+    });
   };
 
   const handleReset = async () => {
@@ -109,7 +109,7 @@ export default function LainnyaPage() {
       clearCart();
       setResetOpen(false);
       toast.success("Data demo direset", {
-        description: "Semua contoh penjualan, pesanan, dan biaya kembali ke awal.",
+        description: "Penjualan, pesanan, dan biaya uji dibersihkan; stok kembali ke stok awal.",
       });
     } catch (error) {
       showApiError(error);
@@ -150,15 +150,11 @@ export default function LainnyaPage() {
   }
 
   const singleProducts = data.products.filter((product) => product.type === "single");
-  const totalStock = singleProducts.reduce(
-    (total, product) => total + (data.stocks[product.id] ?? 0),
-    0
-  );
   const lowStockCount = singleProducts.filter(
     (product) => (data.stocks[product.id] ?? 0) <= 8
   ).length;
   const counts: Record<string, string> = {
-    "/stok": `${totalStock} unit · ${lowStockCount > 0 ? `${lowStockCount} menipis` : "aman"}`,
+    "/stok": `${singleProducts.length} produk · ${lowStockCount > 0 ? `${lowStockCount} menipis` : "aman"}`,
     "/produk": `${data.products.length} produk`,
     "/biaya": `${data.expenses.length} catatan biaya`,
     "/laporan": "Omzet, biaya, dan laba",
@@ -239,11 +235,12 @@ export default function LainnyaPage() {
         </div>
       </section>
 
-      <section>
-        <p className="mb-2 px-1 text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
-          Alat demo
-        </p>
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      {isDemoMode ? (
+        <section>
+          <p className="mb-2 px-1 text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+            Alat demo
+          </p>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
           <div className="flex items-start gap-3 px-4 py-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brick-soft text-brick">
               <WifiSlash size={19} weight="duotone" />
@@ -271,7 +268,7 @@ export default function LainnyaPage() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-foreground">Reset data demo</p>
               <p className="mt-0.5 text-[0.66rem] leading-relaxed text-muted-foreground">
-                Kembalikan penjualan, pesanan, stok, dan biaya ke data contoh awal.
+                Bersihkan transaksi uji dan kembalikan stok ke stok awal.
               </p>
             </div>
             <Button
@@ -283,23 +280,24 @@ export default function LainnyaPage() {
               Reset
             </Button>
           </div>
-        </div>
-      </section>
+          </div>
+        </section>
+      ) : null}
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <div className="flex items-start gap-2.5">
           <Info size={17} className="mt-0.5 shrink-0 text-brand-deep" />
           <div className="text-[0.68rem] leading-relaxed text-muted-foreground">
-            <p className="font-bold text-foreground">Tentang aplikasi demo</p>
+            <p className="font-bold text-foreground">Tentang aplikasi</p>
             <p className="mt-1">
-              Data demo disimpan di penyimpanan browser perangkat ini saja. Data
-              belum tersinkron antarperangkat, dan dua tab yang terbuka bersamaan
-              bisa saling menimpa perubahan stok. Data kembali ke contoh awal jika
-              penyimpanan browser dibersihkan atau data demo direset.
+              Data toko disimpan di server dan tersinkron antarperangkat. Perangkat
+              lain melihat perubahan saat halaman kembali aktif atau paling lambat
+              30 detik. Pencatatan tetap membutuhkan koneksi internet; perubahan
+              tidak disimpan saat offline.
             </p>
             <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-cream-muted px-2.5 py-1 font-semibold text-cocoa">
               <ShieldCheck size={13} />
-              Wajib online · Dapoer Ajung v1 demo
+              Online · data tersinkron · Dapoer Ajung v1
             </p>
           </div>
         </div>

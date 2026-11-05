@@ -39,7 +39,7 @@ export function OrderItems({
                     {item.components
                       .map(
                         (component) =>
-                          `${component.quantity} ${component.productName}`
+                          `${component.quantity} ${component.unit} ${component.productName}`
                       )
                       .join(" · ")}
                   </p>

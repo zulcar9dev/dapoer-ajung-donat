@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { isToday, subDays } from "date-fns";
+import { subDays } from "date-fns";
 import {
   ArrowRight,
   CalendarBlank,
@@ -26,6 +26,7 @@ import {
   formatRupiah,
   formatTime,
   greeting,
+  isTodayWita,
   paymentMethodLabel,
 } from "@/lib/format";
 import { cn } from "cn";
@@ -72,7 +73,7 @@ export default function RingkasanPage() {
       : null;
 
   const todayOrders = data.orders.filter((order) =>
-    isToday(new Date(order.scheduledAt))
+    isTodayWita(order.scheduledAt)
   );
   const newOrders = todayOrders.filter((order) => order.status === "new").length;
   const readyOrders = todayOrders.filter((order) => order.status === "ready").length;
@@ -83,10 +84,6 @@ export default function RingkasanPage() {
   ).length;
 
   const singleProducts = data.products.filter((product) => product.type === "single");
-  const totalStock = singleProducts.reduce(
-    (total, product) => total + (data.stocks[product.id] ?? 0),
-    0
-  );
   const lowStock = singleProducts.filter(
     (product) => (data.stocks[product.id] ?? 0) <= 8
   ).length;
@@ -387,7 +384,7 @@ export default function RingkasanPage() {
                   Stok produk
                 </h2>
                 <p className="mt-0.5 text-[0.64rem] text-muted-foreground">
-                  {totalStock} unit ·{" "}
+                  {singleProducts.length} produk ·{" "}
                   {lowStock > 0 ? `${lowStock} produk menipis` : "stok aman"}
                 </p>
               </div>

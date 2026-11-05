@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { Package, WarningCircle } from "@phosphor-icons/react";
 import {
   AlertDialog,
@@ -70,10 +69,16 @@ export function StockConflictDialog({
           ) : null}
           <AlertDialogAction
             render={
-              <Link href="/stok">
+              <a
+                href="/stok"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Buka stok di tab baru"
+                onClick={() => onOpenChange(false)}
+              >
                 <Package size={16} />
                 Buka stok
-              </Link>
+              </a>
             }
           />
         </AlertDialogFooter>

@@ -36,7 +36,7 @@ import {
   useStore,
 } from "@/lib/hooks";
 import { useCartStore } from "@/lib/cart-store";
-import { cartItemCount, cartSubtotal } from "@/lib/calc";
+import { cartItemCount, cartRequirements, cartSubtotal } from "@/lib/calc";
 import { formatRupiah } from "@/lib/format";
 import type { Product, Sale, StockShortage } from "@/lib/types";
 
@@ -237,6 +237,7 @@ export default function PenjualanPage() {
             <ProductPicker
               products={products}
               stocks={data.stocks}
+              reserved={cartRequirements(products, lines)}
               onSelect={addProduct}
             />
             <div className="h-14 md:hidden" />

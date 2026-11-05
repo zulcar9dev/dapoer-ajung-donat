@@ -7,11 +7,9 @@ import { toast } from "sonner";
 import { Logo, Wordmark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { manageNav, primaryNav } from "@/components/app-shell/nav-config";
-import { clearSession } from "@/lib/auth";
-import { setSimulatedOffline } from "@/lib/api";
-import { isToday } from "date-fns";
+import { api, setSimulatedOffline } from "@/lib/api";
 import { useStore } from "@/lib/hooks";
-import { initials } from "@/lib/format";
+import { initials, isTodayWita } from "@/lib/format";
 import type { Session } from "@/lib/types";
 import { cn } from "cn";
 
@@ -24,7 +22,7 @@ export function Sidebar({ session }: { session: Session }) {
     data?.orders.filter(
       (order) =>
         (order.status === "new" || order.status === "ready") &&
-        isToday(new Date(order.scheduledAt))
+        isTodayWita(order.scheduledAt)
     ).length ?? 0;
 
   const lowStock =
@@ -34,11 +32,12 @@ export function Sidebar({ session }: { session: Session }) {
     ).length ?? 0;
 
   const handleLogout = () => {
-    clearSession();
     setSimulatedOffline(false);
-    toast.success("Kamu sudah keluar.");
-    router.replace("/masuk");
-    router.refresh();
+    void api.logout().finally(() => {
+      toast.success("Kamu sudah keluar.");
+      router.replace("/masuk");
+      router.refresh();
+    });
   };
 
   const renderLink = (item: (typeof primaryNav)[number]) => {
@@ -92,7 +91,7 @@ export function Sidebar({ session }: { session: Session }) {
         </p>
         <p className="mt-1 text-sm font-bold text-cream">{session.storeName}</p>
         <p className="mt-0.5 text-[0.68rem] text-cream/60">
-          Data demo di perangkat ini
+          Tersinkron antarperangkat
         </p>
       </div>
 

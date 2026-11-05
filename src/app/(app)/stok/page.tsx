@@ -79,14 +79,9 @@ export default function StokPage() {
 
   const singles = data.products.filter((product) => product.type === "single");
   const reserved = reservedStock(data.orders);
-  const totalStock = singles.reduce(
-    (total, product) => total + (data.stocks[product.id] ?? 0),
-    0
-  );
-  const totalReserved = singles.reduce(
-    (total, product) => total + (reserved[product.id] ?? 0),
-    0
-  );
+  const reservedCount = singles.filter(
+    (product) => (reserved[product.id] ?? 0) > 0
+  ).length;
   const lowCount = singles.filter(
     (product) => stockStatus(data.stocks[product.id] ?? 0) !== "ok"
   ).length;
@@ -128,12 +123,12 @@ export default function StokPage() {
       <section className="grid gap-2.5 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4">
           <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-            Total stok satuan
+            Produk satuan
           </p>
           <p className="money mt-1 text-2xl font-extrabold text-brand-deep">
-            {totalStock}{" "}
+            {singles.length}{" "}
             <span className="text-sm font-bold text-muted-foreground">
-              unit
+              produk
             </span>
           </p>
         </div>
@@ -142,9 +137,9 @@ export default function StokPage() {
             Dipesan pesanan aktif
           </p>
           <p className="money mt-1 text-2xl font-extrabold text-foreground">
-            {totalReserved}{" "}
+            {reservedCount}{" "}
             <span className="text-sm font-bold text-muted-foreground">
-              unit
+              produk
             </span>
           </p>
         </div>

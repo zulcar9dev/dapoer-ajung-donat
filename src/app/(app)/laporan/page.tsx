@@ -38,6 +38,7 @@ import { cn } from "cn";
 
 type Preset = "today" | "7d" | "30d" | "month" | "custom";
 type TxnFilter = "all" | "sale" | "order";
+type StatusFilter = "all" | "completed" | "cancelled";
 
 const presets: Array<{ id: Preset; label: string }> = [
   { id: "today", label: "Hari ini" },
@@ -60,6 +61,7 @@ export default function LaporanPage() {
   const [customFrom, setCustomFrom] = useState(dayKey(subDays(now, 6)));
   const [customTo, setCustomTo] = useState(dayKey(now));
   const [txnFilter, setTxnFilter] = useState<TxnFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   if (isLoading) {
     return (
@@ -115,7 +117,9 @@ export default function LaporanPage() {
 
   const transactions = buildTransactions(data.sales, data.orders, range.from, range.to);
   const filteredTransactions = transactions.filter(
-    (txn) => txnFilter === "all" || txn.kind === txnFilter
+    (txn) =>
+      (txnFilter === "all" || txn.kind === txnFilter) &&
+      (statusFilter === "all" || txn.status === statusFilter)
   );
 
   const methodTotal = summary.receivedTotal;
@@ -278,7 +282,7 @@ export default function LaporanPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                  Uang diterima
+                  Pembayaran diterima
                 </p>
                 <p className="money mt-2 text-xl font-extrabold text-foreground">
                   {formatRupiah(summary.receivedTotal)}
@@ -289,7 +293,8 @@ export default function LaporanPage() {
               </span>
             </div>
             <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">
-              Termasuk pembayaran dan DP pesanan pada rentang ini.
+              Uang tunai, transfer, QRIS, dan DP pesanan yang masuk pada rentang ini.
+              Angka ini bukan omzet — omzet hanya dihitung dari transaksi selesai.
             </p>
 
             <div className="mt-3 flex flex-col gap-2">
@@ -475,32 +480,61 @@ export default function LaporanPage() {
               Transaksi
             </h2>
             <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
-              Penjualan langsung dan pesanan selesai pada rentang ini.
+              Penjualan langsung dan pesanan pada rentang ini, termasuk yang
+              dibatalkan.
             </p>
           </div>
 
-          <div className="flex items-center gap-1">
-            {(
-              [
-                { id: "all", label: "Semua" },
-                { id: "sale", label: "Langsung" },
-                { id: "order", label: "Pesanan" },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTxnFilter(item.id)}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-[0.66rem] font-bold transition-colors",
-                  txnFilter === item.id
-                    ? "bg-brand-soft text-brand-deep ring-1 ring-brand/25"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="flex flex-col gap-1.5 sm:items-end">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: "all", label: "Semua jenis" },
+                  { id: "sale", label: "Langsung" },
+                  { id: "order", label: "Pesanan" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTxnFilter(item.id)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[0.66rem] font-bold transition-colors",
+                    txnFilter === item.id
+                      ? "bg-brand-soft text-brand-deep ring-1 ring-brand/25"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: "all", label: "Semua status" },
+                  { id: "completed", label: "Selesai" },
+                  { id: "cancelled", label: "Batal" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setStatusFilter(item.id)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[0.66rem] font-bold transition-colors",
+                    statusFilter === item.id
+                      ? item.id === "cancelled"
+                        ? "bg-brick-soft text-brick ring-1 ring-brick/25"
+                        : "bg-brand-soft text-brand-deep ring-1 ring-brand/25"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -509,7 +543,7 @@ export default function LaporanPage() {
             <EmptyState
               icon={ClipboardText}
               title="Belum ada transaksi"
-              description="Transaksi selesai pada rentang tanggal ini akan muncul di sini."
+              description="Transaksi pada rentang tanggal ini akan muncul di sini."
             />
           </div>
         ) : (
@@ -532,15 +566,29 @@ export default function LaporanPage() {
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-foreground">
-                      {txn.title}
-                    </p>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <p className="truncate text-xs font-bold text-foreground">
+                        {txn.title}
+                      </p>
+                      {txn.status === "cancelled" ? (
+                        <span className="shrink-0 rounded-full bg-brick-soft px-1.5 py-0.5 text-[0.56rem] font-bold text-brick">
+                          Batal
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="truncate text-[0.62rem] text-muted-foreground">
                       {txn.code} · {formatDateTime(txn.at)} · {txn.subtitle}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <p className="money text-xs font-extrabold text-foreground">
+                    <p
+                      className={cn(
+                        "money text-xs font-extrabold",
+                        txn.status === "cancelled"
+                          ? "text-muted-foreground line-through"
+                          : "text-foreground"
+                      )}
+                    >
                       {formatRupiah(txn.amount)}
                     </p>
                     {txn.href ? (
@@ -608,6 +656,7 @@ function resolveRange(
 type ReportTxn = {
   id: string;
   kind: "sale" | "order";
+  status: "completed" | "cancelled";
   at: string;
   code: string;
   title: string;
@@ -625,14 +674,16 @@ function buildTransactions(
   const rows: ReportTxn[] = [];
 
   for (const sale of sales) {
-    if (sale.status !== "completed") continue;
-    const key = dayKey(sale.at);
+    const at =
+      sale.status === "cancelled" ? (sale.cancelledAt ?? sale.at) : sale.at;
+    const key = dayKey(at);
     if (key < from || key > to) continue;
 
     rows.push({
       id: `sale-${sale.id}`,
       kind: "sale",
-      at: sale.at,
+      status: sale.status,
+      at,
       code: sale.code,
       title: "Penjualan langsung",
       subtitle: `${sale.items.reduce((total, item) => total + item.quantity, 0)} item · ${paymentMethodLabel[sale.paymentMethod]}`,
@@ -641,14 +692,18 @@ function buildTransactions(
   }
 
   for (const order of orders) {
-    if (order.status !== "completed") continue;
-    const at = order.completedAt ?? order.scheduledAt;
+    if (order.status !== "completed" && order.status !== "cancelled") continue;
+    const at =
+      order.status === "cancelled"
+        ? (order.cancelledAt ?? order.scheduledAt)
+        : (order.completedAt ?? order.scheduledAt);
     const key = dayKey(at);
     if (key < from || key > to) continue;
 
     rows.push({
       id: `order-${order.id}`,
       kind: "order",
+      status: order.status,
       at,
       code: order.code,
       title: order.customerName,

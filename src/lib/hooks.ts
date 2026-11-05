@@ -13,11 +13,31 @@ import type { StockShortage, StoreData } from "./types";
 
 export const storeQueryKey = ["store"] as const;
 
+function handleSessionExpired(error: unknown) {
+  if (error instanceof ApiError && error.code === "UNAUTHENTICATED") {
+    if (typeof window !== "undefined") {
+      window.location.replace("/masuk");
+    }
+    return true;
+  }
+
+  return false;
+}
+
 export function useStore() {
   return useQuery({
     queryKey: storeQueryKey,
-    queryFn: () => api.getStore(),
-    staleTime: 60_000,
+    queryFn: async () => {
+      try {
+        return await api.getStore();
+      } catch (error) {
+        handleSessionExpired(error);
+        throw error;
+      }
+    },
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -30,6 +50,9 @@ function useStoreMutation<TInput, TOutput extends { store: StoreData }>(
     mutationFn,
     onSuccess: (data) => {
       queryClient.setQueryData(storeQueryKey, data.store);
+    },
+    onError: (error) => {
+      handleSessionExpired(error);
     },
   });
 }
