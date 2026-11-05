@@ -42,7 +42,7 @@ Produksi di-host melalui InsForge Deployments (Vercel):
 
 1. Buat/link proyek InsForge, lalu salin kredensial ke `.env.local` (lihat `.env.example`).
 2. Terapkan migration di folder `migrations/` secara berurutan melalui InsForge CLI (`insforge db migrations apply` atau alur proyek yang dipakai).
-3. Jalankan `npm run seed` untuk membuat akun pemilik, toko, kategori, produk, dan stok awal.
+3. Jalankan `npm run seed` untuk membuat akun pemilik, toko, kategori, produk, dan stok awal. Jumlah stok awal diatur lewat `SEED_OPENING_STOCK` (default `96`); isi `0` jika ingin mulai dengan stok kosong.
 4. Jalankan `npm run test:concurrency` untuk memastikan RPC bisnis, stok, dan idempotency berjalan benar.
 
 Variabel lingkungan penting:

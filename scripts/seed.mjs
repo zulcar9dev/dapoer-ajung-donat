@@ -8,7 +8,11 @@ const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL ?? "ajung@dapoer.id";
 const OWNER_PASSWORD = process.env.SEED_OWNER_PASSWORD;
 const OWNER_NAME = "Ajung";
 const STORE_NAME = process.env.SEED_STORE_NAME ?? "Dapoer Ajung";
-const OPENING_STOCK = 96;
+const OPENING_STOCK = Number(process.env.SEED_OPENING_STOCK ?? 96);
+
+if (!Number.isInteger(OPENING_STOCK) || OPENING_STOCK < 0) {
+  throw new Error("SEED_OPENING_STOCK harus bilangan bulat 0 atau lebih.");
+}
 
 if (!URL || !ANON_KEY || !API_KEY) {
   throw new Error(
@@ -325,6 +329,8 @@ async function ensureStock(storeId, product) {
     "Baca stok"
   );
 
+  let created = false;
+
   if (!balances?.length) {
     must(
       await admin.database
@@ -334,10 +340,18 @@ async function ensureStock(storeId, product) {
         ]),
       "Buat stok awal"
     );
-    console.log(`Stok awal dibuat: ${OPENING_STOCK} ${product.donatUnit}`);
+    created = true;
+    console.log(
+      OPENING_STOCK > 0
+        ? `Stok awal dibuat: ${OPENING_STOCK} ${product.donatUnit}`
+        : `Stok awal dikosongkan: 0 ${product.donatUnit}`
+    );
   } else {
     console.log(`Stok sudah ada: ${balances[0].quantity} ${product.donatUnit}`);
   }
+
+  // Tanpa stok awal, tidak ada pergerakan opening yang dicatat.
+  if (OPENING_STOCK <= 0) return;
 
   const movements = must(
     await admin.database
@@ -350,27 +364,33 @@ async function ensureStock(storeId, product) {
     "Baca ledger awal"
   );
 
-  if (!movements?.length) {
-    must(
-      await admin.database
-        .from("stock_movements")
-        .insert([
-          {
-            store_id: storeId,
-            product_id: product.donatId,
-            product_name: product.donatName,
-            unit: product.donatUnit,
-            delta: OPENING_STOCK,
-            reason: "Stok awal",
-            source: "opening",
-            ref_type: "opening",
-            business_date: todayWita(),
-          },
-        ]),
-      "Tulis ledger awal"
-    );
-    console.log("Ledger stok awal dicatat.");
+  if (movements?.length) return;
+
+  // Jangan menulis ledger yang tidak cocok dengan saldo yang sudah ada.
+  if (!created && balances[0].quantity !== OPENING_STOCK) {
+    console.log("Ledger awal tidak dibuat karena saldo stok sudah berbeda.");
+    return;
   }
+
+  must(
+    await admin.database
+      .from("stock_movements")
+      .insert([
+        {
+          store_id: storeId,
+          product_id: product.donatId,
+          product_name: product.donatName,
+          unit: product.donatUnit,
+          delta: OPENING_STOCK,
+          reason: "Stok awal",
+          source: "opening",
+          ref_type: "opening",
+          business_date: todayWita(),
+        },
+      ]),
+    "Tulis ledger awal"
+  );
+  console.log("Ledger stok awal dicatat.");
 }
 
 async function main() {
