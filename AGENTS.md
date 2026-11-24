@@ -8,23 +8,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-<!-- INSFORGE:START -->
-## InsForge backend
+<!-- BACKEND:START -->
+## Railway + Prisma backend
 
-This project uses [InsForge](https://insforge.dev): an all-in-one, open-source Postgres-based backend (BaaS) that gives this app a database, authentication, file storage, edge functions, realtime, an AI model gateway, and payments through one platform.
+This project is deployed on Railway: a Next.js service plus a Railway PostgreSQL service. Data access uses Prisma ORM (`prisma/schema.prisma`, Prisma Client generated to `node_modules/.prisma`) and happens ONLY on the server (Route Handlers / Server Actions). Never access the database from the browser.
 
-- **Project:** **dapoer-ajung** (API base `https://enx2s6vm.ap-southeast.insforge.app`)
-- **Skills:** these InsForge skills are installed for supported coding agents. Reach for them before implementing any InsForge feature instead of guessing the API:
-  - `insforge`: app code with the `@insforge/sdk` client (database CRUD, auth, storage, edge functions, realtime, AI, email, and Stripe payments).
-  - `insforge-cli`: backend and infrastructure via the `insforge` CLI (projects, SQL, migrations, RLS policies, storage buckets, functions, secrets, payment setup, schedules, deploys).
-  - `insforge-debug`: diagnosing failures (SDK/HTTP errors, RLS denials, auth and OAuth issues) and running security or performance audits.
-  - `insforge-integrations`: wiring external auth providers (Clerk, Auth0, WorkOS, Better Auth, etc.) for JWT-based RLS, or the OKX x402 payment facilitator.
-  - `find-skills`: discovering additional skills on demand.
-- **Credentials:** app code reads keys from `.env.local`; the CLI reads `.insforge/project.json`. Never hardcode or commit keys.
-
-Key patterns:
-
-- Database inserts take an array: `insert([{ ... }])`.
-- Reference users with `auth.users(id)`; use `auth.uid()` in RLS policies.
-- For storage uploads, persist both the returned `url` and `key`.
-<!-- INSFORGE:END -->
+- Auth: Auth.js (NextAuth v5) Credentials provider, Argon2id password hashes, JWT session cookie (`AUTH_SECRET`).
+- Authorization: application-layer only (verify store membership on the server). No Row Level Security.
+- Business logic lives in PostgreSQL functions (ported from the InsForge migrations into `prisma/migrations`), invoked from the server through Prisma (`$queryRaw`/`$transaction`). Each business write runs as a single PostgreSQL transaction that locks stock rows (`SELECT ... FOR UPDATE`) and relies on `CHECK (quantity >= 0)` plus an append-only stock ledger, so stock never goes negative under concurrent devices. Idempotency uses a unique `client_request_id`.
+- InsForge coupling removed: `auth.uid()` is replaced by a server-set `app.user_id` session variable, and `auth.users(id)` foreign keys are replaced by the project's own `public.users(id)` table.
+- Migrations: `npx prisma migrate deploy` (run on release). Generate client: `npx prisma generate`.
+- Secrets: `DATABASE_URL` and `AUTH_SECRET` come from Railway Variables; never hardcode or commit them.
+<!-- BACKEND:END -->

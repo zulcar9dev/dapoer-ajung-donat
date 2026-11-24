@@ -1,0 +1,294 @@
+// Skema Dapoer Ajung untuk PostgreSQL (Railway).
+//
+// Catatan penting:
+// - Database dikelola lewat migrasi SQL di `prisma/migrations/`. Fitur yang tidak
+//   bisa dinyatakan Prisma (CHECK, trigger, partial unique index, fungsi RPC
+//   bisnis) ditulis tangan di file migrasi.
+// - Skema ini dipakai untuk `prisma generate` (tipe Prisma Client) dan akses
+//   data bertipe di server. Logika stok/pesanan yang atomik tetap berupa fungsi
+//   SQL (lihat migrasi awal).
+// - Relasi antar-tabel sengaja tidak dimodelkan penuh; akses utama memakai
+//   fungsi RPC yang mengembalikan snapshot JSON. Kolom-kolomnya tetap dipetakan
+//   agar Prisma Client bertipe.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  name         String   @default("")
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("users")
+}
+
+model Store {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("stores")
+}
+
+model StoreMember {
+  storeId   String   @map("store_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      String   @default("owner")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([storeId, userId])
+  @@index([userId], map: "store_members_user_idx")
+  @@map("store_members")
+}
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("categories")
+}
+
+model Product {
+  id          String   @id @default(uuid()) @db.Uuid
+  storeId     String   @map("store_id") @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  name        String
+  type        String
+  unit        String
+  price       Int
+  description String   @default("")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([id, storeId])
+  @@index([storeId, active], map: "products_store_active_idx")
+  @@index([categoryId], map: "products_category_idx")
+  @@map("products")
+}
+
+model ProductComponent {
+  packageId   String @map("package_id") @db.Uuid
+  componentId String @map("component_id") @db.Uuid
+  quantity    Int
+
+  @@id([packageId, componentId])
+  @@index([componentId], map: "product_components_component_idx")
+  @@map("product_components")
+}
+
+model StockBalance {
+  productId String   @id @map("product_id") @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  quantity  Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([storeId], map: "stock_balances_store_idx")
+  @@map("stock_balances")
+}
+
+model StockMovement {
+  id           String   @id @default(uuid()) @db.Uuid
+  storeId      String   @map("store_id") @db.Uuid
+  productId    String?  @map("product_id") @db.Uuid
+  productName  String   @map("product_name")
+  unit         String
+  delta        Int
+  reason       String
+  source       String
+  refType      String?  @map("ref_type")
+  refId        String?  @map("ref_id") @db.Uuid
+  refCode      String?  @map("ref_code")
+  businessDate DateTime @map("business_date") @db.Date
+  at           DateTime @default(now()) @db.Timestamptz(6)
+  createdBy    String?  @map("created_by") @db.Uuid
+
+  @@index([storeId, at(sort: Desc)], map: "stock_movements_store_at_idx")
+  @@index([storeId, productId, at(sort: Desc)], map: "stock_movements_store_product_idx")
+  @@index([storeId, businessDate], map: "stock_movements_store_date_idx")
+  @@map("stock_movements")
+}
+
+model Sale {
+  id              String    @id @default(uuid()) @db.Uuid
+  storeId         String    @map("store_id") @db.Uuid
+  code            String
+  businessDate    DateTime  @map("business_date") @db.Date
+  at              DateTime  @default(now()) @db.Timestamptz(6)
+  total           Int
+  paymentMethod   String    @map("payment_method")
+  status          String    @default("completed")
+  note            String?
+  cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  clientRequestId String?   @map("client_request_id") @db.Uuid
+  createdBy       String?   @map("created_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([id, storeId])
+  @@index([storeId, at(sort: Desc)], map: "sales_store_at_idx")
+  @@index([storeId, businessDate], map: "sales_store_date_idx")
+  @@map("sales")
+}
+
+model SaleItem {
+  id          String @id @default(uuid()) @db.Uuid
+  storeId     String @map("store_id") @db.Uuid
+  saleId      String @map("sale_id") @db.Uuid
+  productId   String? @map("product_id") @db.Uuid
+  productName String @map("product_name")
+  category    String
+  productType String @map("product_type")
+  unit        String
+  unitPrice   Int    @map("unit_price")
+  quantity    Int
+  lineTotal   Int    @map("line_total")
+
+  @@unique([id, storeId])
+  @@index([saleId], map: "sale_items_sale_idx")
+  @@index([storeId], map: "sale_items_store_idx")
+  @@map("sale_items")
+}
+
+model SaleItemComponent {
+  id          String  @id @default(uuid()) @db.Uuid
+  storeId     String  @map("store_id") @db.Uuid
+  saleItemId  String  @map("sale_item_id") @db.Uuid
+  productId   String? @map("product_id") @db.Uuid
+  productName String  @map("product_name")
+  unit        String
+  quantity    Int
+
+  @@index([saleItemId], map: "sale_item_components_item_idx")
+  @@index([productId], map: "sale_item_components_product_idx")
+  @@map("sale_item_components")
+}
+
+model Order {
+  id              String    @id @default(uuid()) @db.Uuid
+  storeId         String    @map("store_id") @db.Uuid
+  code            String
+  customerName    String    @map("customer_name")
+  customerPhone   String    @default("") @map("customer_phone")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  scheduledAt     DateTime  @map("scheduled_at") @db.Timestamptz(6)
+  businessDate    DateTime  @map("business_date") @db.Date
+  scheduledDate   DateTime  @map("scheduled_date") @db.Date
+  fulfillment     String
+  address         String    @default("")
+  shippingCharged Int       @default(0) @map("shipping_charged")
+  courierCost     Int       @default(0) @map("courier_cost")
+  notes           String    @default("")
+  subtotal        Int
+  total           Int
+  status          String    @default("new")
+  completedAt     DateTime? @map("completed_at") @db.Timestamptz(6)
+  cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  clientRequestId String?   @map("client_request_id") @db.Uuid
+  createdBy       String?   @map("created_by") @db.Uuid
+
+  @@unique([id, storeId])
+  @@index([storeId, createdAt(sort: Desc)], map: "orders_store_created_idx")
+  @@index([storeId, scheduledAt], map: "orders_store_scheduled_idx")
+  @@index([storeId, status], map: "orders_store_status_idx")
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  storeId     String  @map("store_id") @db.Uuid
+  orderId     String  @map("order_id") @db.Uuid
+  productId   String? @map("product_id") @db.Uuid
+  productName String  @map("product_name")
+  category    String
+  productType String  @map("product_type")
+  unit        String
+  unitPrice   Int     @map("unit_price")
+  quantity    Int
+  lineTotal   Int     @map("line_total")
+
+  @@unique([id, storeId])
+  @@index([orderId], map: "order_items_order_idx")
+  @@index([storeId], map: "order_items_store_idx")
+  @@map("order_items")
+}
+
+model OrderItemComponent {
+  id          String  @id @default(uuid()) @db.Uuid
+  storeId     String  @map("store_id") @db.Uuid
+  orderItemId String  @map("order_item_id") @db.Uuid
+  productId   String? @map("product_id") @db.Uuid
+  productName String  @map("product_name")
+  unit        String
+  quantity    Int
+
+  @@index([orderItemId], map: "order_item_components_item_idx")
+  @@index([productId], map: "order_item_components_product_idx")
+  @@map("order_item_components")
+}
+
+model OrderPayment {
+  id              String   @id @default(uuid()) @db.Uuid
+  storeId         String   @map("store_id") @db.Uuid
+  orderId         String   @map("order_id") @db.Uuid
+  at              DateTime @default(now()) @db.Timestamptz(6)
+  businessDate    DateTime @map("business_date") @db.Date
+  amount          Int
+  method          String
+  clientRequestId String?  @map("client_request_id") @db.Uuid
+  createdBy       String?  @map("created_by") @db.Uuid
+
+  @@index([orderId], map: "order_payments_order_idx")
+  @@index([storeId, at], map: "order_payments_store_at_idx")
+  @@map("order_payments")
+}
+
+model OrderReturn {
+  id           String   @id @default(uuid()) @db.Uuid
+  storeId      String   @map("store_id") @db.Uuid
+  orderId      String   @map("order_id") @db.Uuid
+  productId    String?  @map("product_id") @db.Uuid
+  productName  String   @map("product_name")
+  unit         String
+  quantity     Int
+  at           DateTime @default(now()) @db.Timestamptz(6)
+  businessDate DateTime @map("business_date") @db.Date
+
+  @@index([orderId], map: "order_returns_order_idx")
+  @@map("order_returns")
+}
+
+model Expense {
+  id              String   @id @default(uuid()) @db.Uuid
+  storeId         String   @map("store_id") @db.Uuid
+  date            DateTime @db.Date
+  amount          Int
+  note            String
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       String?  @map("created_by") @db.Uuid
+  clientRequestId String?  @map("client_request_id") @db.Uuid
+
+  @@index([storeId, date(sort: Desc)], map: "expenses_store_date_idx")
+  @@map("expenses")
+}
+
+model CodeCounter {
+  storeId      String   @map("store_id") @db.Uuid
+  kind         String
+  businessDate DateTime @map("business_date") @db.Date
+  value        Int      @default(0)
+
+  @@id([storeId, kind, businessDate])
+  @@map("code_counters")
+}

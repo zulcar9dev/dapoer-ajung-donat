@@ -1,4 +1,4 @@
-import { getInsForgeBrowserClient } from "./insforge/client";
+import { signIn, signOut } from "next-auth/react";
 import type {
   ApiErrorCode,
   ExpenseInput,
@@ -140,30 +140,37 @@ async function call<T extends RpcEnvelope>(
 ): Promise<T> {
   guardConnection();
 
-  let data: T | null = null;
+  let response: Response;
 
   try {
-    const response = await getInsForgeBrowserClient().database.rpc(
-      functionName,
-      args
-    );
-
-    if (response.error) {
-      throw mapSdkError(response.error);
-    }
-
-    data = (response.data as T | null) ?? null;
+    response = await fetch("/api/rpc", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ method: functionName, args }),
+      cache: "no-store",
+    });
   } catch (error) {
     throw mapSdkError(error);
   }
 
-  if (!data || typeof data !== "object") {
-    throw new ApiError("SERVER", "Respons server tidak dikenali.");
+  let data: T | null = null;
+
+  try {
+    data = (await response.json()) as T;
+  } catch {
+    data = null;
   }
 
-  if (data.ok === false) {
+  if (!data || typeof data !== "object") {
     throw new ApiError(
-      data.code ?? "SERVER",
+      response.status === 401 ? "UNAUTHENTICATED" : "SERVER",
+      "Respons server tidak dikenali."
+    );
+  }
+
+  if (!response.ok || data.ok === false) {
+    throw new ApiError(
+      data.code ?? (response.status === 401 ? "UNAUTHENTICATED" : "SERVER"),
       data.message ?? "Permintaan tidak dapat diproses.",
       data.details
     );
@@ -197,14 +204,13 @@ export const api = {
       );
     }
 
-    let response: Response;
+    let result: { error?: string | null } | undefined;
 
     try {
-      response = await fetch("/api/auth/sign-in", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-        cache: "no-store",
+      result = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
       });
     } catch {
       throw new ApiError(
@@ -213,30 +219,23 @@ export const api = {
       );
     }
 
-    const body = (await response.json().catch(() => null)) as
-      | { user?: { email?: string; name?: string }; message?: string }
-      | null;
-
-    if (!response.ok || !body?.user?.email) {
+    if (!result || result.error) {
       throw new ApiError(
         "INVALID_CREDENTIALS",
-        body?.message ?? "Email atau kata sandi tidak cocok."
+        "Email atau kata sandi tidak cocok."
       );
     }
 
     return {
-      email: body.user.email,
-      name: body.user.name ?? body.user.email.split("@")[0],
+      email,
+      name: email.split("@")[0],
       storeName: "",
     };
   },
 
   async logout(): Promise<void> {
     try {
-      await fetch("/api/auth/sign-out", {
-        method: "POST",
-        cache: "no-store",
-      });
+      await signOut({ redirect: false });
     } catch {
       // Keluar tetap dilakukan di sisi klien walau jaringan bermasalah.
     }

@@ -1,12 +1,12 @@
 # PRD — Aplikasi Pencatatan Penjualan Toko Kue
 
-**Status:** Draf MVP, diselaraskan dengan aplikasi aktif (5 November 2026)  
+**Status:** Draf MVP, diselaraskan dengan aplikasi aktif (24 November 2026); migrasi deployment ke Railway (app + PostgreSQL) sedang berjalan  
 **Bahasa:** Indonesia  
 **Platform sasaran:** Web responsif untuk smartphone dan tablet
 
 ## 1. Ringkasan
 
-Aplikasi ini membantu pemilik toko kue mencatat penjualan harian, pesanan mendatang, stok produk siap jual, biaya, dan laporan usaha. Katalog mendukung produk umum; data awal Dapoer Ajung berisi kategori Donat, produk Donat, serta paket 4, 6, 12, dan 24. Aplikasi wajib online. Data disimpan terpusat di InsForge dan dapat diakses dari beberapa perangkat setelah pengguna masuk.
+Aplikasi ini membantu pemilik toko kue mencatat penjualan harian, pesanan mendatang, stok produk siap jual, biaya, dan laporan usaha. Katalog mendukung produk umum; data awal Dapoer Ajung berisi kategori Donat, produk Donat, serta paket 4, 6, 12, dan 24. Aplikasi wajib online. Data disimpan terpusat di PostgreSQL yang di-host di Railway dan dapat diakses dari beberapa perangkat setelah pengguna masuk.
 
 MVP berfokus pada pencatatan yang cepat dan mudah, bukan pada akuntansi lengkap, pengelolaan bahan baku, atau integrasi layanan pihak ketiga.
 
@@ -244,21 +244,25 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 - **Wajib online:** jika koneksi tidak tersedia, aplikasi memberi pesan yang jelas dan tidak mengklaim perubahan telah tersimpan.
 - **Multi-perangkat:** data yang tersimpan harus terlihat di perangkat lain setelah dimuat atau diperbarui.
 - **Konsistensi stok:** perubahan stok dan transaksi harus diproses secara aman agar dua perangkat tidak sama-sama menjual stok terakhir.
-- **Keamanan:** pengguna harus masuk sebelum mengakses data toko; koneksi dan data akun dilindungi dengan praktik keamanan yang sesuai.
+- **Keamanan:** pengguna harus masuk sebelum mengakses data toko; kata sandi disimpan sebagai hash dan sesi disimpan pada cookie HttpOnly/Secure. Akses database hanya dari server, tidak pernah dari browser.
 - **Kemudahan penggunaan:** tombol utama mudah dijangkau pada layar kecil dan alur pencatatan transaksi dibuat singkat.
 - **Kegagalan penyimpanan:** aplikasi menampilkan keberhasilan hanya setelah server mengonfirmasi penyimpanan; pengguna dapat mencoba lagi jika gagal.
 - **Zona waktu dan uang:** tanggal operasional memakai Asia/Makassar (WITA); nilai uang disimpan sebagai bilangan bulat Rupiah.
 - **Pembaruan multi-perangkat:** aplikasi memuat ulang data saat halaman mendapat fokus dan memeriksa perubahan secara berkala (saat ini setiap 30 detik); MVP belum memakai pembaruan realtime.
-- **Pemulihan data demo:** fitur reset demo hanya tersedia di development. Route memverifikasi sesi pengguna, lalu memanggil fungsi database dengan admin key; role `authenticated` tidak dapat memanggil fungsi reset secara langsung. Reset menghapus penjualan, pesanan, biaya, dan penghitung kode, mengembalikan saldo stok ke total pergerakan `opening`, lalu menghapus pergerakan stok lain. Katalog, produk, kategori, dan komposisi paket tidak diubah.
+- **Pemulihan data demo:** fitur reset demo hanya tersedia di development. Route memverifikasi sesi pengguna, lalu menjalankan reset di server melalui Prisma. Reset menghapus penjualan, pesanan, biaya, dan penghitung kode, mengembalikan saldo stok ke total pergerakan `opening`, lalu menghapus pergerakan stok lain. Katalog, produk, kategori, dan komposisi paket tidak diubah.
 
 ### Arsitektur dan teknologi yang digunakan
 
 - **Frontend:** Next.js App Router 16.4.5, React 19.3, TypeScript 5, Tailwind CSS 4.
 - **State dan data UI:** TanStack Query untuk snapshot dan sinkronisasi berkala; Zustand untuk keranjang penjualan.
-- **Backend:** InsForge, memakai PostgreSQL, Auth, Row Level Security (RLS), serta `@insforge/sdk` untuk akses data dan sesi.
-- **Transaksi stok:** fungsi RPC PostgreSQL memvalidasi produk/harga, mengunci saldo stok, dan menulis transaksi serta ledger stok secara atomik.
-- **Deployment:** InsForge Deployments (berbasis Vercel); environment produksi dikelola pada konfigurasi deployment, bukan dari `.env.local`.
-- Kunci admin InsForge hanya untuk server/seed dan tidak boleh dikirim ke browser.
+- **Backend:** PostgreSQL yang di-host di Railway. Logika bisnis tetap berupa fungsi SQL di database (hasil port dari migrasi InsForge tanpa dependensi InsForge, tersimpan di `prisma/migrations`) dan dipanggil dari server melalui Prisma (`$queryRaw`/`$transaction`). Prisma berperan untuk pengelolaan skema dan migrasi (`prisma/schema.prisma`, `prisma migrate`) serta akses data bertipe di server (Route Handlers / Server Actions); browser tidak pernah mengakses database.
+- **Autentikasi:** Auth.js (NextAuth v5) dengan Credentials provider (email + kata sandi), kata sandi di-hash dengan Argon2id, sesi berupa cookie JWT dengan `AUTH_SECRET`.
+- **Otorisasi:** hanya di lapisan aplikasi (keanggotaan toko diperiksa di server). Tidak memakai Row Level Security.
+- **Transaksi stok:** setiap penulisan bisnis berjalan sebagai satu transaksi PostgreSQL di dalam fungsi SQL, mengunci baris stok (`SELECT ... FOR UPDATE`) dan tetap menjaga `CHECK (quantity >= 0)` serta ledger stok yang append-only, sehingga stok tidak pernah negatif walau beberapa perangkat menyimpan bersamaan.
+- **Idempotensi:** setiap penjualan/pesanan/pembayaran membawa `client_request_id` unik agar permintaan ganda tidak tercatat dua kali.
+- **Pemisahan dari InsForge:** `auth.uid()` diganti variabel sesi `app.user_id` yang disetel server, dan foreign key `auth.users(id)` diganti tabel milik proyek `public.users(id)`. Policy RLS serta grant ke role `anon`/`authenticated` dihapus.
+- **Deployment:** Railway (layanan Next.js + layanan PostgreSQL), auto-deploy dari Git, migrasi skema dengan `prisma migrate deploy`.
+- **Rahasia:** `DATABASE_URL` dan `AUTH_SECRET` merupakan Railway Variables, tidak pernah dikirim ke browser dan tidak dibaca dari `.env.local` di produksi.
 
 ### Temuan audit implementasi
 
@@ -268,9 +272,9 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 - **Mode offline:** aplikasi mendeteksi koneksi browser dan menolak perubahan saat offline. Di mode demo tersedia sakelar simulasi offline; transaksi tetap tidak disimpan tanpa koneksi.
 - Pada saat audit, backend memiliki satu kategori Donat dan produk Donat serta Paket 4, Paket 6, Paket 12, dan Paket Kantor 24. Saldo stok produk Donat di backend adalah 0; belum ada penjualan, pesanan, biaya, atau pergerakan stok. Skrip seed mengatur stok awal default 96, sehingga saldo runtime dapat berbeda dari nilai default seed.
 - Pembatalan penjualan mengembalikan stok dan mengecualikan transaksi dari omzet, tetapi aplikasi belum mencatat pengembalian dana secara terpisah. Hal yang sama berlaku untuk pesanan yang dibatalkan dan pembayaran yang sudah tercatat pada pesanan tersebut; laporan penerimaan kas karena itu belum dapat merekonsiliasi refund.
-- **Perbaikan keamanan yang sudah diterapkan:** akses fungsi RPC `reset_demo_data` sudah dicabut dari role `authenticated` dan hanya dapat dijalankan server pengembangan dengan admin key; route reset juga memverifikasi sesi pengguna. Fungsi `is_store_member` tidak lagi dapat dipanggil pengguna anonim dan aksesnya dibatasi ke `authenticated` untuk kebutuhan RLS.
-- Pemeriksaan advisor InsForge masih menandai beberapa fungsi `SECURITY DEFINER`, indeks foreign key yang belum dibuat, dan tabel `code_counters` yang belum memiliki policy RLS. Sebagian fungsi `SECURITY DEFINER` adalah pola RPC aplikasi dan memeriksa keanggotaan toko, sehingga izinnya perlu ditinjau satu per satu. Pemeriksaan database penuh belum berhasil karena akses unrestricted SQL dinonaktifkan.
-- Validasi tanggal biaya yang tidak boleh melewati hari ini diterapkan pada formulir aplikasi dan juga di fungsi `save_expense`, sehingga pemanggilan langsung ke backend tetap ditolak.
+- **Perbaikan keamanan yang sudah diterapkan:** akses data hanya melalui server. Fungsi SQL bisnis (hasil port dari migrasi InsForge di `prisma/migrations`) tetap menjadi inti transaksi dan dipanggil dari server melalui Prisma, sedangkan Prisma menangani pengelolaan skema/migrasi serta akses data bertipe. Policy RLS dan grant ke role `anon`/`authenticated` dihapus; `auth.uid()` diganti variabel sesi `app.user_id` yang disetel server dan `auth.users(id)` diganti tabel `public.users(id)`. Keanggotaan toko diperiksa di lapisan aplikasi sebelum setiap operasi, dan route reset demo memverifikasi sesi pengguna sebelum menjalankan reset.
+- Skema Prisma masih perlu penambahan indeks pada sejumlah foreign key agar kueri join tetap cepat. Karena otorisasi hanya dilakukan di lapisan aplikasi (tanpa Row Level Security), setiap Route Handler dan Server Action wajib memeriksa keanggotaan toko. Peninjauan skema dan indeks perlu dilakukan sebagai bagian dari migrasi.
+- Validasi tanggal biaya yang tidak boleh melewati hari ini diterapkan pada formulir aplikasi dan juga di dalam fungsi SQL penyimpanan biaya, sehingga pemanggilan langsung ke server tetap ditolak.
 
 ## 8. Kriteria penerimaan MVP
 
@@ -289,7 +293,7 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 13. Perubahan pesanan mengembalikan alokasi stok lama dan menerapkan alokasi baru satu kali; jika perubahan gagal, pesanan dan stok tetap seperti semula.
 14. Saat pesanan dibatalkan dari status Baru atau Siap, pemilik dapat menentukan jumlah setiap produk yang masih layak dijual untuk dikembalikan ke stok.
 15. Zona waktu laporan dan tanggal operasional mengikuti Asia/Makassar; saldo dan laporan uang menggunakan Rupiah.
-16. Reset data demo tidak dapat dijalankan pengguna biasa melalui route maupun RPC di production; pengguna anonim tidak dapat memeriksa keanggotaan toko.
+16. Reset data demo tidak dapat dijalankan pengguna biasa di production; fitur ini hanya tersedia di development dan setelah sesi pengguna diverifikasi, serta reset dijalankan di server melalui Prisma. Akses database tetap hanya dari server.
 17. Uji sebelum rilis mencakup kegagalan koneksi/server, dua perangkat yang mencoba menjual stok yang sama, serta perubahan dan pembatalan pesanan.
 
 ## 9. Di luar MVP
@@ -328,3 +332,7 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 - Jika pesanan diubah, stok lama dilepas dan stok baru diperiksa serta dialokasikan secara otomatis dalam satu proses.
 - Ukuran keberhasilan MVP mencakup pencatatan cepat, stok akurat, dan laporan yang dapat dicocokkan dengan catatan harian.
 - Sebelum rilis, wajib menguji kegagalan koneksi/server, persaingan stok antarperangkat, serta perubahan dan pembatalan pesanan.
+- **Deployment memakai Railway:** layanan Next.js dan layanan PostgreSQL di Railway, dengan auto-deploy dari Git dan migrasi skema `prisma migrate deploy`.
+- **Lapisan data memakai Prisma ORM** yang dijalankan di server untuk skema/migrasi dan akses data bertipe, dengan otorisasi di lapisan aplikasi dan tanpa Row Level Security; logika bisnis tetap berada pada fungsi SQL PostgreSQL.
+- **Autentikasi memakai Auth.js v5 Credentials** (email + kata sandi, Argon2id, sesi cookie JWT).
+- **Migrasi dimulai dari re-seed bersih** katalog/produk/paket baru; data produksi lama tidak diimpor.
