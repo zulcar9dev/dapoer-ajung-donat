@@ -17,6 +17,6 @@ This project is deployed on Railway: a Next.js service plus a Railway PostgreSQL
 - Authorization: application-layer only (verify store membership on the server). No Row Level Security.
 - Business logic lives in PostgreSQL functions (ported from the InsForge migrations into `prisma/migrations`), invoked from the server through Prisma (`$queryRaw`/`$transaction`). Each business write runs as a single PostgreSQL transaction that locks stock rows (`SELECT ... FOR UPDATE`) and relies on `CHECK (quantity >= 0)` plus an append-only stock ledger, so stock never goes negative under concurrent devices. Idempotency uses a unique `client_request_id`.
 - InsForge coupling removed: `auth.uid()` is replaced by a server-set `app.user_id` session variable, and `auth.users(id)` foreign keys are replaced by the project's own `public.users(id)` table.
-- Migrations: `npx prisma migrate deploy` (run on release). Generate client: `npx prisma generate`.
+- Migrations: run automatically on start (`npm run start` → `prisma migrate deploy`). Generate client: `npx prisma generate`.
 - Secrets: `DATABASE_URL` and `AUTH_SECRET` come from Railway Variables; never hardcode or commit them.
 <!-- BACKEND:END -->

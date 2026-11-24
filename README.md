@@ -57,8 +57,8 @@ Produksi berjalan sebagai dua layanan Railway: layanan Next.js dan layanan Postg
 1. **New Project → Deploy from GitHub**, lalu pilih repositori ini agar auto-deploy berjalan dari Git.
 2. **Add PostgreSQL** untuk membuat layanan database pada proyek yang sama.
 3. Set **Variables** di layanan Next.js: `DATABASE_URL` (referensikan kredensial PostgreSQL) dan `AUTH_SECRET`, beserta variabel lain yang diperlukan (mis. `NEXT_PUBLIC_SITE_URL`, `APP_TIMEZONE`, `NEXT_PUBLIC_DEMO_MODE=false`). `DATABASE_URL` dan `AUTH_SECRET` tidak boleh dikirim ke browser dan tidak dibaca dari `.env.local` di produksi.
-4. **Build command:** `npm ci && npx prisma generate && npm run build`. **Start command:** `npm run start`.
-5. Jalankan `npx prisma migrate deploy` pada tahap release/pre-deploy agar skema terbaru diterapkan sebelum aplikasi mulai melayani.
+4. **Build & start** ditangani otomatis oleh Railpack (`npm ci` → `postinstall` menjalankan `prisma generate` → `npm run build`). **Start command:** `npm run start`.
+5. Migrasi diterapkan otomatis: skrip `start` menjalankan `prisma migrate deploy` sebelum `next start`, jadi skema selalu mutakhir saat aplikasi mulai. Untuk data awal, jalankan `node scripts/seed.mjs` di dalam layanan (mis. `railway ssh --service <nama-layanan> node scripts/seed.mjs`).
 6. **Healthcheck:** arahkan ke path `/`.
 
 ## Arsitektur data
