@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { isToday } from "date-fns";
 import { bottomNav } from "@/components/app-shell/nav-config";
 import { useStore } from "@/lib/hooks";
+import { isTodayWita } from "@/lib/format";
 import { cn } from "cn";
 
 export function BottomNav() {
@@ -15,7 +15,7 @@ export function BottomNav() {
     data?.orders.filter(
       (order) =>
         (order.status === "new" || order.status === "ready") &&
-        isToday(new Date(order.scheduledAt))
+        isTodayWita(order.scheduledAt)
     ).length ?? 0;
 
   return (

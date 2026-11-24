@@ -1,19 +1,68 @@
-import {
-  format,
-  parseISO,
-  differenceInCalendarDays,
-} from "date-fns";
-import { id as localeId } from "date-fns/locale";
+import { parseISO } from "date-fns";
 import type { OrderStatus, PaymentMethod, PaymentStatus, StockSource } from "./types";
 
 const numberFormatter = new Intl.NumberFormat("id-ID");
 
-const dayKeyFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Makassar",
+const WITA_TIME_ZONE = "Asia/Makassar";
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+const witaPartsFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: WITA_TIME_ZONE,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
 });
+
+const utcPartsFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function isDateOnly(value: Date | string): value is string {
+  return typeof value === "string" && DATE_ONLY_PATTERN.test(value);
+}
+
+function dateOnlyInstant(value: string) {
+  return new Date(`${value}T00:00:00Z`);
+}
+
+function zonedParts(value: Date | string) {
+  const dateOnly = isDateOnly(value);
+  const formatter = dateOnly ? utcPartsFormatter : witaPartsFormatter;
+  const date = dateOnly ? dateOnlyInstant(value) : toDate(value);
+  const parts = formatter.formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    hour: get("hour"),
+    minute: get("minute"),
+  };
+}
+
+function formatZoned(
+  value: Date | string,
+  options: Intl.DateTimeFormatOptions
+) {
+  const dateOnly = isDateOnly(value);
+  const date = dateOnly ? dateOnlyInstant(value) : toDate(value);
+
+  return new Intl.DateTimeFormat("id-ID", {
+    ...options,
+    timeZone: dateOnly ? "UTC" : WITA_TIME_ZONE,
+  }).format(date);
+}
 
 export function formatNumber(value: number) {
   return numberFormatter.format(Math.round(value));
@@ -49,12 +98,10 @@ export function toDate(value: Date | string) {
 }
 
 export function dayKey(value: Date | string) {
-  const date = toDate(value);
-  const parts = dayKeyFormatter.formatToParts(date);
-  const get = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
+  if (isDateOnly(value)) return value;
 
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  const parts = zonedParts(value);
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 export function isTodayWita(value: Date | string) {
@@ -66,19 +113,33 @@ export function isTomorrowWita(value: Date | string) {
 }
 
 export function formatDateLong(value: Date | string) {
-  return format(toDate(value), "EEEE, d MMMM yyyy", { locale: localeId });
+  return formatZoned(value, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 export function formatDateShort(value: Date | string) {
-  return format(toDate(value), "d MMM yyyy", { locale: localeId });
+  return formatZoned(value, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function formatDateCompact(value: Date | string) {
-  return format(toDate(value), "d MMM", { locale: localeId });
+  return formatZoned(value, { day: "numeric", month: "short" });
+}
+
+export function formatWeekdayShort(value: Date | string) {
+  return formatZoned(value, { weekday: "short" });
 }
 
 export function formatTime(value: Date | string) {
-  return format(toDate(value), "HH:mm");
+  const parts = zonedParts(value);
+  return `${parts.hour}:${parts.minute}`;
 }
 
 export function formatDateTime(value: Date | string) {
@@ -92,27 +153,39 @@ export function formatDayLabel(value: Date | string) {
   if (key === dayKey(new Date(Date.now() + 86_400_000))) return "Besok";
   if (key === dayKey(new Date(Date.now() - 86_400_000))) return "Kemarin";
 
-  return format(toDate(value), "EEEE, d MMM", { locale: localeId });
+  return formatZoned(value, {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  });
 }
 
 export function formatSchedule(value: Date | string) {
-  const date = toDate(value);
-  const distance = differenceInCalendarDays(date, new Date());
+  const key = dayKey(value);
 
-  if (distance === 0) return `Hari ini, ${formatTime(date)}`;
-  if (distance === 1) return `Besok, ${formatTime(date)}`;
-  if (distance === -1) return `Kemarin, ${formatTime(date)}`;
+  if (key === dayKey(new Date())) return `Hari ini, ${formatTime(value)}`;
+  if (key === dayKey(new Date(Date.now() + 86_400_000))) {
+    return `Besok, ${formatTime(value)}`;
+  }
+  if (key === dayKey(new Date(Date.now() - 86_400_000))) {
+    return `Kemarin, ${formatTime(value)}`;
+  }
 
-  return `${format(date, "d MMM", { locale: localeId })}, ${formatTime(date)}`;
+  return `${formatDateCompact(value)}, ${formatTime(value)}`;
 }
 
 export function greeting(date = new Date()) {
-  const hour = date.getHours();
+  const hour = Number(zonedParts(date).hour);
 
   if (hour < 11) return "Selamat pagi";
   if (hour < 15) return "Selamat siang";
   if (hour < 18) return "Selamat sore";
   return "Selamat malam";
+}
+
+export function parseWitaDateTime(date: string, time: string) {
+  const normalizedTime = time.length === 5 ? `${time}:00` : time;
+  return new Date(`${date}T${normalizedTime}+08:00`);
 }
 
 export function initials(name: string) {

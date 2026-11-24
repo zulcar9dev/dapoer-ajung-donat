@@ -23,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useStore } from "@/lib/hooks";
 import { orderPaid, orderPaymentStatus } from "@/lib/calc";
 import { formatRupiah, formatSchedule, isTodayWita, isTomorrowWita } from "@/lib/format";
-import type { Order, OrderStatus } from "@/lib/types";
+import type { Fulfillment, Order, OrderStatus } from "@/lib/types";
 import { cn } from "cn";
 
 const dateFilters = [
@@ -32,13 +32,44 @@ const dateFilters = [
   { id: "all", label: "Semua" },
 ] as const;
 
-const statusFilters: Array<{ id: OrderStatus | "all"; label: string }> = [
+type DateFilter = (typeof dateFilters)[number]["id"];
+type StatusFilter = OrderStatus | "all" | "active";
+type FulfillmentFilter = Fulfillment | "all";
+
+const statusFilters: Array<{ id: StatusFilter; label: string }> = [
   { id: "all", label: "Semua" },
   { id: "new", label: "Baru" },
   { id: "ready", label: "Siap" },
+  { id: "active", label: "Baru + Siap" },
   { id: "completed", label: "Selesai" },
   { id: "cancelled", label: "Dibatalkan" },
 ];
+
+const fulfillmentFilters: Array<{ id: FulfillmentFilter; label: string }> = [
+  { id: "all", label: "Semua cara" },
+  { id: "pickup", label: "Diambil" },
+  { id: "delivery", label: "Dikirim" },
+];
+
+function normalizeDate(value: string | null): DateFilter {
+  return value === "today" || value === "tomorrow" || value === "all"
+    ? value
+    : "today";
+}
+
+function normalizeStatus(value: string | null): StatusFilter {
+  return value === "new" ||
+    value === "ready" ||
+    value === "active" ||
+    value === "completed" ||
+    value === "cancelled"
+    ? value
+    : "all";
+}
+
+function normalizeFulfillment(value: string | null): FulfillmentFilter {
+  return value === "pickup" || value === "delivery" ? value : "all";
+}
 
 const statusRank: Record<OrderStatus, number> = {
   new: 0,
@@ -57,51 +88,61 @@ export default function PesananPage() {
 
 function PesananContent() {
   const searchParams = useSearchParams();
-  const initialStatus = searchParams.get("status");
+  const dateParam = searchParams.get("date");
+  const statusParam = searchParams.get("status");
+  const fulfillmentParam = searchParams.get("fulfillment");
   const { data, isLoading, isError, refetch } = useStore();
 
-  const [dateFilter, setDateFilter] =
-    useState<(typeof dateFilters)[number]["id"]>("all");
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">(
-    initialStatus === "new" ||
-      initialStatus === "ready" ||
-      initialStatus === "completed" ||
-      initialStatus === "cancelled"
-      ? initialStatus
-      : "all"
+  const [dateFilter, setDateFilter] = useState<DateFilter>(() =>
+    normalizeDate(dateParam)
   );
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() =>
+    normalizeStatus(statusParam)
+  );
+  const [fulfillmentFilter, setFulfillmentFilter] =
+    useState<FulfillmentFilter>(() => normalizeFulfillment(fulfillmentParam));
 
-  const byDate = useMemo(() => {
+  const scoped = useMemo(() => {
     const orders = data?.orders ?? [];
 
     return orders.filter((order) => {
-      const scheduled = new Date(order.scheduledAt);
-      if (dateFilter === "today") return isTodayWita(scheduled);
-      if (dateFilter === "tomorrow") return isTomorrowWita(scheduled);
+      if (fulfillmentFilter !== "all" && order.fulfillment !== fulfillmentFilter) {
+        return false;
+      }
+
+      if (dateFilter === "today") return isTodayWita(order.scheduledAt);
+      if (dateFilter === "tomorrow") return isTomorrowWita(order.scheduledAt);
       return true;
     });
-  }, [data, dateFilter]);
+  }, [data, dateFilter, fulfillmentFilter]);
 
   const counts = useMemo(() => {
-    const result: Record<string, number> = { all: byDate.length };
-    for (const order of byDate) {
+    const result: Record<string, number> = { all: scoped.length, active: 0 };
+    for (const order of scoped) {
       result[order.status] = (result[order.status] ?? 0) + 1;
+      if (order.status === "new" || order.status === "ready") {
+        result.active += 1;
+      }
     }
     return result;
-  }, [byDate]);
+  }, [scoped]);
 
   const filtered = useMemo(() => {
     const orders =
       statusFilter === "all"
-        ? byDate
-        : byDate.filter((order) => order.status === statusFilter);
+        ? scoped
+        : statusFilter === "active"
+          ? scoped.filter(
+              (order) => order.status === "new" || order.status === "ready"
+            )
+          : scoped.filter((order) => order.status === statusFilter);
 
     return [...orders].sort((a, b) => {
       const rank = statusRank[a.status] - statusRank[b.status];
       if (rank !== 0) return rank;
       return a.scheduledAt.localeCompare(b.scheduledAt);
     });
-  }, [byDate, statusFilter]);
+  }, [scoped, statusFilter]);
 
   if (isLoading) return <PesananSkeleton />;
 
@@ -152,6 +193,24 @@ function PesananContent() {
                 "rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
                 dateFilter === filter.id
                   ? "bg-brand-deep text-cream"
+                  : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground"
+              )}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {fulfillmentFilters.map((filter) => (
+            <button
+              key={filter.id}
+              type="button"
+              onClick={() => setFulfillmentFilter(filter.id)}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
+                fulfillmentFilter === filter.id
+                  ? "bg-cocoa text-cream"
                   : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground"
               )}
             >

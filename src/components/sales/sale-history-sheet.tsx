@@ -24,7 +24,12 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SaleReceipt } from "@/components/sales/sale-receipt";
 import { useCancelSale, showApiError } from "@/lib/hooks";
-import { formatRupiah, formatTime, paymentMethodLabel } from "@/lib/format";
+import {
+  formatDateCompact,
+  formatRupiah,
+  formatTime,
+  paymentMethodLabel,
+} from "@/lib/format";
 import type { Sale } from "@/lib/types";
 
 export function SaleHistorySheet({
@@ -87,7 +92,7 @@ export function SaleHistorySheet({
             <SheetDescription>
               {selected
                 ? "Periksa rincian sebelum membatalkan transaksi."
-                : "Transaksi terbaru yang tercatat di perangkat ini."}
+                : "Transaksi terbaru yang tercatat di toko ini."}
             </SheetDescription>
           </SheetHeader>
 
@@ -142,7 +147,7 @@ export function SaleHistorySheet({
                         ) : null}
                       </div>
                       <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
-                        {formatTime(sale.at)} ·{" "}
+                        {formatDateCompact(sale.at)} · {formatTime(sale.at)} ·{" "}
                         {sale.items.reduce((total, item) => total + item.quantity, 0)}{" "}
                         item · {paymentMethodLabel[sale.paymentMethod]}
                       </p>

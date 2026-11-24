@@ -1,13 +1,17 @@
-import { createClient } from "@insforge/sdk";
+import { createAdminClient, createClient } from "@insforge/sdk";
 
 const URL = process.env.NEXT_PUBLIC_INSFORGE_URL;
 const ANON_KEY = process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY;
+const ADMIN_KEY = process.env.INSFORGE_API_KEY;
 const EMAIL = process.env.SEED_OWNER_EMAIL ?? "ajung@dapoer.id";
 const PASSWORD = process.env.SEED_OWNER_PASSWORD;
+const OPENING_STOCK = Number(process.env.SEED_OPENING_STOCK ?? 96);
 
-if (!URL || !ANON_KEY || !PASSWORD) {
+if (!URL || !ANON_KEY || !ADMIN_KEY || !PASSWORD) {
   throw new Error("Env uji belum lengkap. Periksa .env.local.");
 }
+
+const admin = createAdminClient({ baseUrl: URL, apiKey: ADMIN_KEY });
 
 let passed = 0;
 let failed = 0;
@@ -62,6 +66,15 @@ async function snapshot(client) {
 
 function stockOf(store, productId) {
   return store.stocks?.[productId] ?? 0;
+}
+
+function witaDateKey(date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Makassar",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
 }
 
 async function main() {
@@ -240,18 +253,38 @@ async function main() {
   check("tipe/satuan produk terpakai terkunci", lockedEdit?.ok === false && lockedEdit.code === "CONFLICT", JSON.stringify(lockedEdit));
 
   const expense = await rpc(clientA, "save_expense", {
-    p_input: { date: new Date().toISOString().slice(0, 10), amount: 15000, note: "Uji biaya" },
+    p_input: { date: witaDateKey(), amount: 15000, note: "Uji biaya" },
   });
   check("biaya dibuat", expense?.ok === true, JSON.stringify(expense));
+
+  const futureExpense = await rpc(clientA, "save_expense", {
+    p_input: {
+      date: witaDateKey(new Date(Date.now() + 86_400_000)),
+      amount: 1000,
+      note: "Uji biaya masa depan",
+    },
+  });
+  check(
+    "tanggal biaya masa depan ditolak",
+    futureExpense?.ok === false && futureExpense.code === "VALIDATION",
+    JSON.stringify(futureExpense)
+  );
 
   const removed = await rpc(clientA, "delete_expense", {
     p_expense_id: expense.store.expenses.find((item) => item.note === "Uji biaya")?.id,
   });
   check("biaya dihapus", removed?.ok === true, JSON.stringify(removed));
 
-  const reset = await rpc(clientA, "reset_demo_data");
+  // Reset hanya boleh lewat admin key, bukan sesi authenticated biasa.
+  const reset = await rpc(admin, "reset_demo_data", {
+    p_store_id: myStore.storeId,
+  });
   check("reset data berhasil", reset?.ok === true, JSON.stringify(reset));
-  check("stok kembali ke stok awal", stockOf(reset.store, donat.id) === 96, `stok=${stockOf(reset.store, donat.id)}`);
+  check(
+    "stok kembali ke stok awal",
+    stockOf(reset.store, donat.id) === OPENING_STOCK,
+    `stok=${stockOf(reset.store, donat.id)}, awal=${OPENING_STOCK}`
+  );
   check("transaksi uji dibersihkan", reset.store.sales.length === 0 && reset.store.orders.length === 0, `sales=${reset.store.sales.length}, orders=${reset.store.orders.length}`);
 
   section("Ringkasan");

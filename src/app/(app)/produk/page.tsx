@@ -27,6 +27,33 @@ import { formatRupiah } from "@/lib/format";
 import type { ID, Product, ProductType, StoreData } from "@/lib/types";
 import { cn } from "cn";
 
+function productHasTransactions(store: StoreData, productId: ID) {
+  return (
+    store.sales.some((sale) =>
+      sale.items.some((item) => item.productId === productId)
+    ) ||
+    store.orders.some((order) =>
+      order.items.some((item) => item.productId === productId)
+    )
+  );
+}
+
+function productIsLocked(store: StoreData, product: Product) {
+  return (
+    productHasTransactions(store, product.id) ||
+    (store.stocks[product.id] ?? 0) > 0
+  );
+}
+
+function activePackageUsing(store: StoreData, productId: ID) {
+  return store.products.find(
+    (product) =>
+      product.type === "package" &&
+      product.active &&
+      product.components.some((component) => component.productId === productId)
+  );
+}
+
 export default function ProdukPage() {
   const { data, isLoading, isError, refetch } = useStore();
 
@@ -115,89 +142,104 @@ export default function ProdukPage() {
         />
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {data.products.map((product) => (
-            <div
-              key={product.id}
-              className={cn(
-                "flex flex-col rounded-2xl border border-border bg-card p-4",
-                !product.active && "opacity-70"
-              )}
-            >
-              <div className="flex items-start justify-between">
-                <IconBubble icon={Cake} tone={product.active ? "brand" : "cocoa"} />
-                <Switch
-                  checked={product.active}
-                  onCheckedChange={() => toggleProduct(product)}
-                  disabled={busyId === product.id}
-                  aria-label={`Aktifkan ${product.name}`}
-                />
-              </div>
+          {data.products.map((product) => {
+            const packageUsing = activePackageUsing(data, product.id);
+            const toggleLocked = Boolean(packageUsing) && product.active;
 
-              <p className="mt-3 font-heading text-sm font-bold text-foreground">
-                {product.name}
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.62rem] font-bold text-cocoa">
-                  {product.category}
-                </span>
-                <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.62rem] font-bold text-brand-deep">
-                  {product.type === "single"
-                    ? `Satuan ${product.unit}`
-                    : "Paket"}
-                </span>
-                {!product.active ? (
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[0.62rem] font-bold text-muted-foreground">
-                    Nonaktif
-                  </span>
-                ) : null}
-              </div>
-
-              <p className="mt-2 line-clamp-2 min-h-8 text-[0.66rem] leading-relaxed text-muted-foreground">
-                {product.description || "Tanpa keterangan."}
-              </p>
-
-              {product.type === "package" ? (
-                <p className="mt-1 text-[0.64rem] leading-relaxed text-muted-foreground">
-                  Isi:{" "}
-                  {product.components
-                    .map((component) => {
-                      const source = data.products.find(
-                        (item) => item.id === component.productId
-                      );
-                      return `${component.quantity} ${source?.unit ?? "unit"} ${source?.name ?? "Produk"}`;
-                    })
-                    .join(" + ") || "belum diatur"}
-                </p>
-              ) : (
-                <p className="mt-1 text-[0.64rem] text-muted-foreground">
-                  Stok tersedia: {data.stocks[product.id] ?? 0} {product.unit}
-                </p>
-              )}
-
-              <div className="mt-auto flex items-end justify-between border-t border-border pt-3">
-                <div>
-                  <p className="text-[0.58rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-                    Harga jual
-                  </p>
-                  <p className="money mt-0.5 text-base font-extrabold text-brand-deep">
-                    {formatRupiah(product.price)}
-                  </p>
+            return (
+              <div
+                key={product.id}
+                className={cn(
+                  "flex flex-col rounded-2xl border border-border bg-card p-4",
+                  !product.active && "opacity-70"
+                )}
+              >
+                <div className="flex items-start justify-between">
+                  <IconBubble icon={Cake} tone={product.active ? "brand" : "cocoa"} />
+                  <Switch
+                    checked={product.active}
+                    onCheckedChange={() => toggleProduct(product)}
+                    disabled={busyId === product.id || toggleLocked}
+                    aria-label={`Aktifkan ${product.name}`}
+                    title={
+                      toggleLocked
+                        ? `Tidak bisa dinonaktifkan: masih dipakai ${packageUsing?.name}`
+                        : undefined
+                    }
+                  />
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setEditingProduct(product);
-                    setProductOpen(true);
-                  }}
-                >
-                  <PencilSimple size={14} />
-                  Ubah
-                </Button>
+
+                <p className="mt-3 font-heading text-sm font-bold text-foreground">
+                  {product.name}
+                </p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.62rem] font-bold text-cocoa">
+                    {product.category}
+                  </span>
+                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.62rem] font-bold text-brand-deep">
+                    {product.type === "single"
+                      ? `Satuan ${product.unit}`
+                      : "Paket"}
+                  </span>
+                  {!product.active ? (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[0.62rem] font-bold text-muted-foreground">
+                      Nonaktif
+                    </span>
+                  ) : null}
+                  {toggleLocked ? (
+                    <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[0.62rem] font-bold text-[#7c5a12]">
+                      Isi {packageUsing?.name}
+                    </span>
+                  ) : null}
+                </div>
+
+                <p className="mt-2 line-clamp-2 min-h-8 text-[0.66rem] leading-relaxed text-muted-foreground">
+                  {product.description || "Tanpa keterangan."}
+                </p>
+
+                {product.type === "package" ? (
+                  <p className="mt-1 text-[0.64rem] leading-relaxed text-muted-foreground">
+                    Isi:{" "}
+                    {product.components
+                      .map((component) => {
+                        const source = data.products.find(
+                          (item) => item.id === component.productId
+                        );
+                        return `${component.quantity} ${source?.unit ?? "unit"} ${source?.name ?? "Produk"}`;
+                      })
+                      .join(" + ") || "belum diatur"}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[0.64rem] text-muted-foreground">
+                    Stok tersedia: {data.stocks[product.id] ?? 0} {product.unit}
+                  </p>
+                )}
+
+                <div className="mt-auto flex items-end justify-between border-t border-border pt-3">
+                  <div>
+                    <p className="text-[0.58rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+                      Harga jual
+                    </p>
+                    <p className="money mt-0.5 text-base font-extrabold text-brand-deep">
+                      {formatRupiah(product.price)}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setEditingProduct(product);
+                      setProductOpen(true);
+                    }}
+                  >
+                    <PencilSimple size={14} />
+                    Ubah
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -273,14 +315,25 @@ function ProductForm({
     )
   );
   const [error, setError] = useState<string | null>(null);
+  const typeLocked = product ? productIsLocked(store, product) : false;
+  const packageUsing = product ? activePackageUsing(store, product.id) : undefined;
+  const activeLocked = Boolean(product?.active && packageUsing);
 
   const singleProducts = store.products.filter(
-    (item) => item.type === "single" && item.id !== product?.id
+    (item) =>
+      item.type === "single" &&
+      item.id !== product?.id &&
+      (item.active || (components[item.id] ?? 0) > 0)
   );
 
   const selectedComponents = singleProducts
     .map((item) => ({ productId: item.id, quantity: components[item.id] ?? 0 }))
     .filter((component) => component.quantity > 0);
+  const inactiveComponents = selectedComponents
+    .map((component) =>
+      store.products.find((item) => item.id === component.productId)
+    )
+    .filter((item): item is Product => Boolean(item && !item.active));
 
   const handleSave = async () => {
     setError(null);
@@ -303,6 +356,14 @@ function ProductForm({
     }
     if (type === "package" && selectedComponents.length === 0) {
       setError("Paket harus memiliki minimal satu produk isi.");
+      return;
+    }
+    if (type === "package" && inactiveComponents.length > 0) {
+      setError(
+        `Keluarkan produk nonaktif dari isi paket: ${inactiveComponents
+          .map((item) => item.name)
+          .join(", ")}.`
+      );
       return;
     }
 
@@ -365,11 +426,13 @@ function ProductForm({
             <button
               type="button"
               onClick={() => setType("single")}
+              disabled={typeLocked}
               className={cn(
                 "rounded-lg border px-3 py-2.5 text-xs font-bold transition-colors",
                 type === "single"
                   ? "border-brand bg-brand-soft text-brand-deep"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground",
+                typeLocked && "cursor-not-allowed opacity-60"
               )}
             >
               Produk satuan
@@ -377,16 +440,24 @@ function ProductForm({
             <button
               type="button"
               onClick={() => setType("package")}
+              disabled={typeLocked}
               className={cn(
                 "rounded-lg border px-3 py-2.5 text-xs font-bold transition-colors",
                 type === "package"
                   ? "border-brand bg-brand-soft text-brand-deep"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground",
+                typeLocked && "cursor-not-allowed opacity-60"
               )}
             >
               Paket
             </button>
           </div>
+          {typeLocked ? (
+            <p className="mt-1.5 text-[0.64rem] leading-relaxed text-muted-foreground">
+              Jenis dan satuan dikunci karena produk sudah dipakai dalam transaksi
+              atau masih memiliki stok.
+            </p>
+          ) : null}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -398,6 +469,7 @@ function ProductForm({
                 value={unit}
                 onChange={(event) => setUnit(event.target.value)}
                 placeholder="buah, pcs, kotak"
+                disabled={typeLocked}
               />
             </div>
           ) : null}
@@ -437,7 +509,9 @@ function ProductForm({
                       </p>
                       <p className="text-[0.62rem] text-muted-foreground">
                         {item.unit}
-                        {!item.active ? " · nonaktif" : ""}
+                        {!item.active
+                          ? " · nonaktif, keluarkan dari paket"
+                          : ""}
                       </p>
                     </div>
                     <QuantityStepper
@@ -477,8 +551,19 @@ function ProductForm({
               Produk nonaktif tidak muncul saat penjualan.
             </p>
           </div>
-          <Switch checked={active} onCheckedChange={setActive} />
+          <Switch
+            checked={active}
+            onCheckedChange={setActive}
+            disabled={activeLocked}
+          />
         </div>
+
+        {activeLocked ? (
+          <p className="text-[0.64rem] leading-relaxed text-muted-foreground">
+            Produk tidak dapat dinonaktifkan karena masih dipakai paket aktif{" "}
+            {packageUsing?.name}. Nonaktifkan paket tersebut lebih dulu.
+          </p>
+        ) : null}
 
         {error ? (
           <p className="rounded-lg bg-brick-soft px-3 py-2 text-xs font-medium text-brick">

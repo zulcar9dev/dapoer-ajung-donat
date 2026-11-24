@@ -322,8 +322,9 @@ export default function LainnyaPage() {
             </span>
             <AlertDialogTitle>Reset semua data demo?</AlertDialogTitle>
             <AlertDialogDescription>
-              Penjualan, pesanan, stok, produk, dan biaya akan dikembalikan ke data
-              contoh awal. Tindakan ini tidak bisa dibatalkan.
+              Penjualan, pesanan, biaya, dan riwayat stok akan dibersihkan, lalu
+              stok dikembalikan ke stok awal. Produk, kategori, dan komposisi paket
+              tidak diubah. Tindakan ini tidak bisa dibatalkan.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

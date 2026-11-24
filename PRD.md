@@ -270,7 +270,7 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 - Pembatalan penjualan mengembalikan stok dan mengecualikan transaksi dari omzet, tetapi aplikasi belum mencatat pengembalian dana secara terpisah. Hal yang sama berlaku untuk pesanan yang dibatalkan dan pembayaran yang sudah tercatat pada pesanan tersebut; laporan penerimaan kas karena itu belum dapat merekonsiliasi refund.
 - **Perbaikan keamanan yang sudah diterapkan:** akses fungsi RPC `reset_demo_data` sudah dicabut dari role `authenticated` dan hanya dapat dijalankan server pengembangan dengan admin key; route reset juga memverifikasi sesi pengguna. Fungsi `is_store_member` tidak lagi dapat dipanggil pengguna anonim dan aksesnya dibatasi ke `authenticated` untuk kebutuhan RLS.
 - Pemeriksaan advisor InsForge masih menandai beberapa fungsi `SECURITY DEFINER`, indeks foreign key yang belum dibuat, dan tabel `code_counters` yang belum memiliki policy RLS. Sebagian fungsi `SECURITY DEFINER` adalah pola RPC aplikasi dan memeriksa keanggotaan toko, sehingga izinnya perlu ditinjau satu per satu. Pemeriksaan database penuh belum berhasil karena akses unrestricted SQL dinonaktifkan.
-- Validasi tanggal biaya yang tidak boleh melewati hari ini hanya diterapkan pada formulir aplikasi. Fungsi `save_expense` belum menolak tanggal di masa depan jika dipanggil langsung.
+- Validasi tanggal biaya yang tidak boleh melewati hari ini diterapkan pada formulir aplikasi dan juga di fungsi `save_expense`, sehingga pemanggilan langsung ke backend tetap ditolak.
 
 ## 8. Kriteria penerimaan MVP
 

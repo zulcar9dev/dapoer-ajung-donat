@@ -1,4 +1,3 @@
-import { eachDayOfInterval, parseISO } from "date-fns";
 import { dayKey } from "./format";
 import type {
   CartLine,
@@ -286,7 +285,7 @@ export function summarizeDay(store: StoreData, date: Date | string) {
   return summarizeRange(store, key, key);
 }
 
-export function dailySeries(store: StoreData, days: Date[]) {
+export function dailySeries(store: StoreData, days: Array<Date | string>) {
   return days.map((date) => {
     const summary = summarizeDay(store, date);
     return {
@@ -299,10 +298,22 @@ export function dailySeries(store: StoreData, days: Date[]) {
   });
 }
 
-export function dateRangeKeys(from: Date, to: Date) {
-  return eachDayOfInterval({ start: parseISO(dayKey(from)), end: parseISO(dayKey(to)) }).map(
-    (date) => dayKey(date)
-  );
+function addDaysToKey(key: string, days: number) {
+  const [year, month, day] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
+}
+
+export function dateRangeKeys(from: Date | string, to: Date | string) {
+  const start = dayKey(from);
+  const end = dayKey(to);
+  const keys: string[] = [];
+
+  for (let key = start; key <= end; key = addDaysToKey(key, 1)) {
+    keys.push(key);
+  }
+
+  return keys;
 }
 
 export function stockStatus(quantity: number) {

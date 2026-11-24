@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { parseISO, startOfMonth, subDays } from "date-fns";
+import { subDays } from "date-fns";
 import {
   Bank,
   CalendarBlank,
@@ -102,11 +102,8 @@ export default function LaporanPage() {
 
   const range = resolveRange(preset, now, customFrom, customTo);
   const summary = summarizeRange(data, range.from, range.to);
-  const dayKeys = dateRangeKeys(parseISO(range.from), parseISO(range.to));
-  const series = dailySeries(
-    data,
-    dayKeys.map((key) => parseISO(key))
-  );
+  const dayKeys = dateRangeKeys(range.from, range.to);
+  const series = dailySeries(data, dayKeys);
   const maxOmzet = Math.max(...series.map((item) => item.omzet), 1);
   const peak = series.reduce(
     (best, item) => (item.omzet > best.omzet ? item : best),
@@ -644,7 +641,7 @@ function resolveRange(
   }
 
   if (preset === "month") {
-    return { from: dayKey(startOfMonth(now)), to: dayKey(now) };
+    return { from: `${dayKey(now).slice(0, 7)}-01`, to: dayKey(now) };
   }
 
   const from = customFrom || dayKey(now);

@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { format, parseISO } from "date-fns";
 import {
   CalendarBlank,
   CircleNotch,
@@ -37,7 +36,12 @@ import {
   cartSubtotal,
   itemRequirements,
 } from "@/lib/calc";
-import { formatRupiah } from "@/lib/format";
+import {
+  dayKey,
+  formatRupiah,
+  formatTime,
+  parseWitaDateTime,
+} from "@/lib/format";
 import type {
   CartLine,
   Fulfillment,
@@ -64,18 +68,17 @@ function itemsToLines(items: SaleItem[]): CartLine[] {
 }
 
 function defaultSchedule() {
-  const target = new Date();
-  target.setMinutes(0, 0, 0);
-  target.setHours(target.getHours() + 2);
+  const target = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  const [hour] = formatTime(target).split(":").map(Number);
 
-  if (target.getHours() >= 21) {
-    target.setDate(target.getDate() + 1);
-    target.setHours(9, 0, 0, 0);
+  if (hour >= 21) {
+    const tomorrow = new Date(target.getTime() + 24 * 60 * 60 * 1000);
+    return { date: dayKey(tomorrow), time: "09:00" };
   }
 
   return {
-    date: format(target, "yyyy-MM-dd"),
-    time: format(target, "HH:mm"),
+    date: dayKey(target),
+    time: `${String(hour).padStart(2, "0")}:00`,
   };
 }
 
@@ -98,8 +101,8 @@ export function OrderForm({
 
   const initialSchedule = order
     ? {
-        date: format(parseISO(order.scheduledAt), "yyyy-MM-dd"),
-        time: format(parseISO(order.scheduledAt), "HH:mm"),
+        date: dayKey(order.scheduledAt),
+        time: formatTime(order.scheduledAt),
       }
     : defaultSchedule();
 
@@ -174,7 +177,7 @@ export function OrderForm({
 
   const validate = () => {
     const next: FormErrors = {};
-    const scheduled = new Date(`${date}T${time}`);
+    const scheduled = parseWitaDateTime(date, time);
 
     if (customerName.trim().length < 2) {
       next.name = "Nama pelanggan wajib diisi.";
@@ -207,7 +210,7 @@ export function OrderForm({
 
     if (!validate()) return;
 
-    const scheduled = new Date(`${date}T${time}`);
+    const scheduled = parseWitaDateTime(date, time);
     const input: OrderInput = {
       customerName,
       customerPhone,
@@ -336,7 +339,7 @@ export function OrderForm({
                   id="order-date"
                   type="date"
                   value={date}
-                  min={format(new Date(), "yyyy-MM-dd")}
+                  min={dayKey(new Date())}
                   onChange={(event) => setDate(event.target.value)}
                   aria-invalid={Boolean(errors.schedule)}
                 />

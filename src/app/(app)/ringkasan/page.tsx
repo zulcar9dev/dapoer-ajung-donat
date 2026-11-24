@@ -22,9 +22,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useStore } from "@/lib/hooks";
 import { dailySeries, summarizeDay } from "@/lib/calc";
 import {
+  dayKey,
   formatDateLong,
   formatRupiah,
   formatTime,
+  formatWeekdayShort,
   greeting,
   isTodayWita,
   paymentMethodLabel,
@@ -76,7 +78,9 @@ export default function RingkasanPage() {
     isTodayWita(order.scheduledAt)
   );
   const newOrders = todayOrders.filter((order) => order.status === "new").length;
-  const readyOrders = todayOrders.filter((order) => order.status === "ready").length;
+  const readyPickups = todayOrders.filter(
+    (order) => order.status === "ready" && order.fulfillment === "pickup"
+  ).length;
   const deliveries = todayOrders.filter(
     (order) =>
       order.fulfillment === "delivery" &&
@@ -88,9 +92,12 @@ export default function RingkasanPage() {
     (product) => (data.stocks[product.id] ?? 0) <= 8
   ).length;
 
+  const todayKey = dayKey(now);
   const recent = [
     ...data.sales
-      .filter((sale) => sale.status === "completed")
+      .filter(
+        (sale) => sale.status === "completed" && dayKey(sale.at) === todayKey
+      )
       .map((sale) => ({
         id: sale.id,
         kind: "sale" as const,
@@ -100,7 +107,11 @@ export default function RingkasanPage() {
         amount: sale.total,
       })),
     ...data.orders
-      .filter((order) => order.status === "completed")
+      .filter(
+        (order) =>
+          order.status === "completed" &&
+          dayKey(order.completedAt ?? order.scheduledAt) === todayKey
+      )
       .map((order) => ({
         id: order.id,
         kind: "order" as const,
@@ -226,9 +237,7 @@ export default function RingkasanPage() {
                             isCurrent ? "text-gold" : "text-cream/45"
                           )}
                         >
-                          {new Intl.DateTimeFormat("id-ID", { weekday: "short" }).format(
-                            item.date
-                          )}
+                          {formatWeekdayShort(item.date)}
                         </span>
                       </div>
                     );
@@ -344,7 +353,7 @@ export default function RingkasanPage() {
                 Pesanan hari ini
               </h2>
               <Link
-                href="/pesanan"
+                href="/pesanan?date=today"
                 className="inline-flex items-center gap-1 text-[0.68rem] font-bold text-brand-deep hover:underline"
               >
                 Lihat semua
@@ -354,21 +363,21 @@ export default function RingkasanPage() {
 
             <div className="flex flex-col gap-1 px-2 pb-3">
               <OrderRow
-                href="/pesanan?status=new"
+                href="/pesanan?date=today&status=new"
                 icon={ClipboardText}
                 tone="gold"
                 label="Pesanan baru"
                 value={newOrders}
               />
               <OrderRow
-                href="/pesanan?status=ready"
+                href="/pesanan?date=today&status=ready&fulfillment=pickup"
                 icon={Package}
                 tone="brand"
                 label="Siap diambil"
-                value={readyOrders}
+                value={readyPickups}
               />
               <OrderRow
-                href="/pesanan?status=ready"
+                href="/pesanan?date=today&status=active&fulfillment=delivery"
                 icon={Truck}
                 tone="cocoa"
                 label="Perlu dikirim"

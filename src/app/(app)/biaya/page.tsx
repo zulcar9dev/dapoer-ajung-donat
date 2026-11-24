@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { format } from "date-fns";
 import {
   CalendarBlank,
   CircleNotch,
@@ -129,7 +128,7 @@ export default function BiayaPage() {
   }
 
   const today = dayKey(new Date());
-  const monthKey = format(new Date(), "yyyy-MM");
+  const monthKey = today.slice(0, 7);
   const todayTotal = data.expenses
     .filter((expense) => expense.date === today)
     .reduce((total, expense) => total + expense.amount, 0);
@@ -410,6 +409,10 @@ function ExpenseForm({
 
     if (!date) {
       setError("Tanggal biaya wajib diisi.");
+      return;
+    }
+    if (date > dayKey(new Date())) {
+      setError("Tanggal biaya tidak boleh melewati hari ini.");
       return;
     }
     if (amount <= 0) {
