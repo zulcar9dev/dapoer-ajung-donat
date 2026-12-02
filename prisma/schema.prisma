@@ -365,3 +365,22 @@ model ProduksiHarian {
   @@index([storeId, tanggal], map: "produksi_harian_store_tanggal_idx")
   @@map("produksi_harian")
 }
+
+/// Hasil scan struk Telegram yang menunggu konfirmasi pemilik.
+/// Callback Telegram tidak menyimpan state, jadi item disimpan di sini sampai
+/// tombol "Konfirmasi & Simpan" ditekan.
+model TelegramPendingStruk {
+  id         String   @id @default(uuid()) @db.Uuid
+  chatId     BigInt   @map("chat_id")
+  messageId  BigInt?  @map("message_id")
+  fileUrl    String   @default("") @map("file_url")
+  items      Json     @default("[]")
+  totalHarga Int      @default(0) @map("total_harga")
+  status     String   @default("pending")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([chatId, createdAt(sort: Desc)], map: "telegram_pending_struk_chat_idx")
+  @@index([status, createdAt(sort: Desc)], map: "telegram_pending_struk_status_idx")
+  @@map("telegram_pending_struk")
+}
