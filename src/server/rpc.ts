@@ -101,6 +101,25 @@ const specs: Record<string, RpcSpec> = {
     sql: "select public.delete_expense($1::uuid) as result",
     params: (a) => [a.p_expense_id ?? null],
   },
+  upsert_bahan_baku: {
+    sql: "select public.upsert_bahan_baku($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
+  create_pembelian_bahan: {
+    sql: "select public.create_pembelian_bahan($1::jsonb, $2::uuid) as result",
+    params: (a) => [
+      JSON.stringify(a.p_input ?? {}),
+      a.p_client_request_id ?? null,
+    ],
+  },
+  save_resep_produk: {
+    sql: "select public.save_resep_produk($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
+  save_produksi_harian: {
+    sql: "select public.save_produksi_harian($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
 };
 
 export const rpcMethodNames = new Set(Object.keys(specs));

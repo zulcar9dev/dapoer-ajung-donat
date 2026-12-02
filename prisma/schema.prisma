@@ -292,3 +292,76 @@ model CodeCounter {
   @@id([storeId, kind, businessDate])
   @@map("code_counters")
 }
+
+model BahanBaku {
+  id                 String   @id @default(uuid()) @db.Uuid
+  storeId            String   @map("store_id") @db.Uuid
+  name               String
+  satuan             String
+  hargaPokokPerSatuan Int      @map("harga_pokok_per_satuan")
+  stokTersedia       Decimal  @default(0) @map("stok_tersedia") @db.Decimal(10, 3)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([storeId], map: "bahan_baku_store_idx")
+  @@unique([storeId, name], map: "bahan_baku_store_name_key")
+  @@map("bahan_baku")
+}
+
+model PembelianBahan {
+  id                 String   @id @default(uuid()) @db.Uuid
+  storeId            String   @map("store_id") @db.Uuid
+  tanggal            DateTime @db.Date
+  totalHarga         Int      @map("total_harga")
+  catatan            String   @default("")
+  fileStrukUrl       String   @map("file_struk_url")
+  createdBy          String?  @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([storeId, tanggal], map: "pembelian_bahan_store_date_idx")
+  @@map("pembelian_bahan")
+}
+
+model PembelianBahanItem {
+  id                 String   @id @default(uuid()) @db.Uuid
+  pembelianId        String   @map("pembelian_id") @db.Uuid
+  bahanBakuId        String?  @map("bahan_baku_id") @db.Uuid
+  namaBahan          String   @map("nama_bahan")
+  qty                Decimal  @db.Decimal(10, 3)
+  satuan             String
+  hargaSatuan        Int      @map("harga_satuan")
+  subtotal           Int      @map("subtotal")
+
+  @@index([pembelianId], map: "pembelian_bahan_item_pembelian_idx")
+  @@map("pembelian_bahan_item")
+}
+
+model ResepProduk {
+  id                 String   @id @default(uuid()) @db.Uuid
+  storeId            String   @map("store_id") @db.Uuid
+  produkId           String   @map("produk_id") @db.Uuid
+  bahanBakuId        String   @map("bahan_baku_id") @db.Uuid
+  qtyPerPcs          Decimal  @map("qty_per_pcs") @db.Decimal(10, 3)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([produkId, bahanBakuId], map: "resep_produk_produk_bahan_key")
+  @@index([storeId], map: "resep_produk_store_idx")
+  @@map("resep_produk")
+}
+
+model ProduksiHarian {
+  id                 String   @id @default(uuid()) @db.Uuid
+  storeId            String   @map("store_id") @db.Uuid
+  produkId           String   @map("produk_id") @db.Uuid
+  tanggal            DateTime @db.Date
+  jumlahHasil        Int      @map("jumlah_hasil")
+  catatan            String   @default("")
+  createdBy          String?  @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([produkId, tanggal], map: "produksi_harian_produk_tanggal_key")
+  @@index([storeId, tanggal], map: "produksi_harian_store_tanggal_idx")
+  @@map("produksi_harian")
+}

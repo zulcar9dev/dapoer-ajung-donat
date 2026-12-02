@@ -386,4 +386,54 @@ export const api = {
 
     return { store: body.store };
   },
+
+  async upsertBahanBaku(input: {
+    id?: string;
+    name: string;
+    satuan: string;
+    hargaPokokPerSatuan: number;
+    stokTersedia: number;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("upsert_bahan_baku", { p_input: input });
+    return { store: requireStore(result) };
+  },
+
+  async createPembelianBahan(input: {
+    tanggal: string;
+    catatan?: string;
+    fileStrukUrl?: string;
+    items: Array<{
+      namaBahan: string;
+      qty: number;
+      satuan: string;
+      hargaSatuan: number;
+      subtotal: number;
+    }>;
+  }): Promise<{ store: StoreData; id: string; totalHarga: number }> {
+    const result = await call("create_pembelian_bahan", {
+      p_input: input,
+      p_client_request_id: requestId(),
+    });
+    if (!result.id) throw new ApiError("SERVER", "Data pembelian tidak lengkap.");
+    return { store: requireStore(result), id: result.id as string, totalHarga: result.totalHarga as number };
+  },
+
+  async saveResepProduk(input: {
+    produkId: string;
+    bahanBakuId: string;
+    qtyPerPcs: number;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("save_resep_produk", { p_input: input });
+    return { store: requireStore(result) };
+  },
+
+  async saveProduksiHarian(input: {
+    produkId: string;
+    tanggal: string;
+    jumlahHasil: number;
+    catatan?: string;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("save_produksi_harian", { p_input: input });
+    return { store: requireStore(result) };
+  },
 };

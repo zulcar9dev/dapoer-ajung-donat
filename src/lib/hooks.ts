@@ -124,6 +124,22 @@ export function useResetDemo() {
   return useStoreMutation(api.resetDemo);
 }
 
+export function useUpsertBahanBaku() {
+  return useStoreMutation(api.upsertBahanBaku);
+}
+
+export function useCreatePembelianBahan() {
+  return useStoreMutation(api.createPembelianBahan);
+}
+
+export function useSaveResepProduk() {
+  return useStoreMutation(api.saveResepProduk);
+}
+
+export function useSaveProduksiHarian() {
+  return useStoreMutation(api.saveProduksiHarian);
+}
+
 export function useOfflineMode() {
   return useSyncExternalStore(
     subscribeConnectivity,
