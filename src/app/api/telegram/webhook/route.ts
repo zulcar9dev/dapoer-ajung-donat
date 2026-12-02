@@ -285,13 +285,37 @@ async function sendMessage(
   return result;
 }
 
-async function sendPhoto(chatId: number | string, photo: string, caption: string) {
-  return tg("sendPhoto", {
-    chat_id: chatId,
-    photo,
-    caption,
-    parse_mode: "HTML",
-  });
+async function sendPhotoBuffer(
+  chatId: number | string,
+  buffer: Buffer,
+  mimeType: string,
+  caption: string
+): Promise<TelegramResponse | null> {
+  if (!BOT_TOKEN) return null;
+  try {
+    const form = new FormData();
+    form.set("chat_id", String(chatId));
+    form.set("caption", caption);
+    form.set("parse_mode", "HTML");
+    form.set(
+      "photo",
+      new Blob([new Uint8Array(buffer)], { type: mimeType }),
+      "struk.jpg"
+    );
+
+    const res = await fetch(`${TELEGRAM_API}/sendPhoto`, {
+      method: "POST",
+      body: form,
+    });
+    const data = (await res.json().catch(() => null)) as TelegramResponse | null;
+    if (!data?.ok) {
+      console.error(`Telegram sendPhoto gagal: ${data?.description ?? res.status}`);
+    }
+    return data;
+  } catch (error) {
+    console.error("Telegram sendPhoto error:", error);
+    return null;
+  }
 }
 
 async function downloadStruk(fileId: string): Promise<{
@@ -593,7 +617,7 @@ async function processStruk(
     detail += `<b>Total bahan kue: ${rupiah(total)}</b>\n\nSimpan item di atas sebagai pembelian bahan?`;
 
     const photoCaption = `🧾 Struk terbaca: ${bahanKue.length} item bahan kue, total ${rupiah(total)}`;
-    await sendPhoto(chatId, fileUrl, photoCaption);
+    await sendPhotoBuffer(chatId, buffer, mimeType, photoCaption);
 
     const sent = await sendMessage(chatId, detail.slice(0, 3800), {
       inline_keyboard: [
