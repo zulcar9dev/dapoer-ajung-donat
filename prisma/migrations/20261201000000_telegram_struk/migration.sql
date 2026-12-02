@@ -240,7 +240,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $$$
+as $$
 declare
   v_store uuid;
   v_produk_id text;
@@ -287,7 +287,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $$$
+as $$
 declare
   v_store uuid;
   v_produk_id text;
