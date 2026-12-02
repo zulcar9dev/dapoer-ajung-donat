@@ -410,12 +410,12 @@ export const api = {
       subtotal: number;
     }>;
   }): Promise<{ store: StoreData; id: string; totalHarga: number }> {
-    const result = await call("create_pembelian_bahan", {
+    const result = await call<{ id: string; totalHarga: number } & RpcEnvelope>("create_pembelian_bahan", {
       p_input: input,
       p_client_request_id: requestId(),
     });
     if (!result.id) throw new ApiError("SERVER", "Data pembelian tidak lengkap.");
-    return { store: requireStore(result), id: result.id as string, totalHarga: result.totalHarga as number };
+    return { store: requireStore(result), id: result.id, totalHarga: result.totalHarga };
   },
 
   async saveResepProduk(input: {
