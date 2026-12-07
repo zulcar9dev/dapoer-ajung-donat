@@ -464,6 +464,39 @@ model ProdukHargaRiwayat {
   @@map("produk_harga_riwayat")
 }
 
+/// Kanal penjualan (mis. GoFood, outlet, WhatsApp) beserta fee-nya.
+model KanalPenjualan {
+  id        String   @id @default(uuid()) @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  nama      String
+  feePersen Decimal  @default(0) @map("fee_persen") @db.Decimal(6, 2)
+  feeTetap  Int      @default(0) @map("fee_tetap")
+  aktif     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([storeId, nama], map: "kanal_penjualan_store_nama_idx")
+  @@map("kanal_penjualan")
+}
+
+/// Harga satu produk di satu kanal: diskon, margin override, harga daftar manual.
+model ProdukHargaKanal {
+  id                  String   @id @default(uuid()) @db.Uuid
+  storeId             String   @map("store_id") @db.Uuid
+  produkId            String   @map("produk_id") @db.Uuid
+  kanalId             String   @map("kanal_id") @db.Uuid
+  hargaDaftarOverride Int?     @map("harga_daftar_override")
+  diskonPersen        Decimal  @default(0) @map("diskon_persen") @db.Decimal(6, 2)
+  marginPersen        Decimal? @map("margin_persen") @db.Decimal(6, 2)
+  aktif               Boolean  @default(true)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([storeId, produkId, kanalId], map: "produk_harga_kanal_unique")
+  @@index([storeId, kanalId], map: "produk_harga_kanal_store_idx")
+  @@map("produk_harga_kanal")
+}
+
 /// Hasil scan struk Telegram yang menunggu konfirmasi pemilik.
 /// Callback Telegram tidak menyimpan state, jadi item disimpan di sini sampai
 /// tombol "Konfirmasi & Simpan" ditekan.

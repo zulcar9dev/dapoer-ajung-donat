@@ -164,6 +164,22 @@ const specs: Record<string, RpcSpec> = {
       a.p_sumber ?? "rekomendasi",
     ],
   },
+  upsert_kanal_penjualan: {
+    sql: "select public.upsert_kanal_penjualan($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
+  delete_kanal_penjualan: {
+    sql: "select public.delete_kanal_penjualan($1::uuid) as result",
+    params: (a) => [a.p_id ?? null],
+  },
+  save_produk_harga_kanal: {
+    sql: "select public.save_produk_harga_kanal($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
+  delete_produk_harga_kanal: {
+    sql: "select public.delete_produk_harga_kanal($1::uuid) as result",
+    params: (a) => [a.p_id ?? null],
+  },
 };
 
 export const rpcMethodNames = new Set(Object.keys(specs));

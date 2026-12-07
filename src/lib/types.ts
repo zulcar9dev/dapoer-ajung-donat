@@ -218,6 +218,53 @@ export type RekomendasiHarga = {
   rekomendasiHarga: number;
 };
 
+export type KanalPenjualan = {
+  id: ID;
+  nama: string;
+  feePersen: number;
+  feeTetap: number;
+  aktif: boolean;
+  createdAt: string;
+};
+
+export type ProdukHargaKanal = {
+  id: ID;
+  produkId: ID;
+  kanalId: ID;
+  hargaDaftarOverride: number | null;
+  diskonPersen: number;
+  marginPersen: number | null;
+  aktif: boolean;
+};
+
+export type HargaKanalItem = {
+  id: ID;
+  produkId: ID;
+  nama: string;
+  tipe: ProductType;
+  aktifProduk: boolean;
+  kanalId: ID;
+  namaKanal: string;
+  aktifKanal: boolean;
+  hppRealPerPcs: number;
+  feePersen: number;
+  feeTetap: number;
+  marginTargetPersen: number;
+  diskonPersen: number;
+  hargaTransaksiRekomendasi: number;
+  hargaDaftarRekomendasi: number;
+  hargaDaftar: number;
+  hargaDaftarOverride: number | null;
+  marginPersenOverride: number | null;
+  hargaBayar: number;
+  feeNominal: number;
+  diterima: number;
+  marginRp: number;
+  marginPersen: number | null;
+  valid: boolean;
+  aktif: boolean;
+};
+
 export type ResepItem = {
   id: ID;
   produkId: ID;
@@ -289,6 +336,9 @@ export type StoreData = {
   marginDashboard: MarginItem[];
   pengaturan: PengaturanToko;
   produksiHarian: ProduksiHarian[];
+  kanalPenjualan: KanalPenjualan[];
+  produkHargaKanal: ProdukHargaKanal[];
+  hargaKanalDashboard: HargaKanalItem[];
 };
 
 export type Session = {

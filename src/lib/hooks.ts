@@ -174,6 +174,22 @@ export function useTerapkanHargaProduk() {
   );
 }
 
+export function useUpsertKanalPenjualan() {
+  return useStoreMutation(api.upsertKanalPenjualan);
+}
+
+export function useDeleteKanalPenjualan() {
+  return useStoreMutation(api.deleteKanalPenjualan);
+}
+
+export function useSaveProdukHargaKanal() {
+  return useStoreMutation(api.saveProdukHargaKanal);
+}
+
+export function useDeleteProdukHargaKanal() {
+  return useStoreMutation(api.deleteProdukHargaKanal);
+}
+
 export function useOfflineMode() {
   return useSyncExternalStore(
     subscribeConnectivity,

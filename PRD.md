@@ -193,6 +193,15 @@ Bot hanya untuk pemilik toko dan memiliki perilaku berikut:
 - Foto struk **tidak** diunduh permanen ke penyimpanan aplikasi. Yang disimpan hanya URL file Telegram pada `pembelian_bahan.file_struk_url` sesuai permintaan. URL tersebut memuat token bot, sehingga tidak boleh ditampilkan ke publik.
 - Bot membatasi pesan panjang, menghindari duplikasi item, dan menghapus pesan "sedang membaca" setelah selesai.
 
+### 5.7.4 Kanal penjualan, promo, dan asisten Telegram
+
+- Kanal penjualan (`kanal_penjualan`) punya nama unik per toko, fee persen (0–90%), fee tetap (Rp), dan status aktif. Fee berlaku untuk semua produk di kanal itu.
+- Harga per produk per kanal (`produk_harga_kanal`) menyimpan diskon promo (%), margin override opsional, harga daftar manual opsional, dan status aktif; satu pasangan produk–kanal hanya satu baris.
+- Harga rekomendasi kanal selalu dihitung live dari HPP Real: `harga_transaksi = (HPP Real + fee_tetap) / (1 − fee%/100 − margin%/100)`, dibulatkan ke kelipatan pembulatan toko, lalu `harga_daftar = harga_transaksi / (1 − diskon%/100)`. Fee nominal dihitung dari harga bayar (setelah diskon): `fee = harga_bayar × fee% + fee_tetap`; yang diterima penjual = harga bayar − fee. Bila fee% + margin ≥ 99% atau HPP Real 0, harga rekomendasi 0 dan baris ditandai tidak valid.
+- Harga kanal bersifat referensi: POS tetap memakai `products.price`.
+- UI berada di tab Harga & Margin seksi "Kanal & Promo": kelola kanal (tambah/ubah/hapus; kanal yang masih dipakai baris produk tidak bisa dihapus), tambah baris produk×kanal, atur diskon/margin/harga manual, dan hapus baris.
+- Asisten Telegram dapat dibaca lewat `/kanal` (daftar kanal) dan `/kanal <nama produk>` (harga per kanal). Perintah tulis `/terapkan` dan `/koreksi` hanya menulis setelah tombol konfirmasi ditekan pada usulan `telegram_pending_aksi` (klaim atomik, kedaluwarsa 1 jam). Rekap pagi dikirim layanan cron Railway terpisah setiap 00:00 UTC (08:00 WITA) ke `POST /api/cron/telegram-recap` dengan Bearer `CRON_SECRET`.
+
 ### 5.8 Resep dan HPP
 
 - Pemilik memilih produk satuan, lalu menambahkan bahan baku beserta qty per pcs.
@@ -217,11 +226,12 @@ Bot hanya untuk pemilik toko dan memiliki perilaku berikut:
 
 ### 5.10 Menu Dapur
 
-Menu **Dapur** tersedia di navigasi kelola (sidebar dan halaman Lainnya) dan memiliki tiga tab:
+Menu **Dapur** tersedia di navigasi kelola (sidebar dan halaman Lainnya) dan memiliki empat tab:
 
 1. **Bahan baku** — daftar nama, satuan, harga pokok, stok, nilai stok, penanda harga Rp 0 atau stok kosong; tambah, ubah, hapus.
 2. **Resep & HPP** — pilih produk, susun komposisi, lihat HPP per pcs dan margin; tambah, ubah qty, hapus baris resep.
 3. **Produksi** — form catat produksi, ringkasan hari ini, riwayat, dan peringatan stok kurang.
+4. **Harga & Margin** — pengaturan toko (target margin, RB, pembulatan), biaya langsung+kemasan per produk, dashboard margin, ekspor CSV, riwayat perubahan harga, serta seksi Kanal & Promo (§5.7.4).
 
 ## 6. Alur utama
 
@@ -449,6 +459,10 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 23. Mencatat produksi menyimpan snapshot HPP, mengurangi stok bahan sebesar kebutuhan resep, dan tidak membuat stok negatif; kekurangan stok dilaporkan. Mengubah catatan tanggal yang sama tidak memotong stok dua kali.
 24. Membatalkan atau menghapus bahan/resep tidak merusak riwayat pembelian; biaya dan data penjualan tetap konsisten.
 25. Pembelian lama yang belum memiliki master bahan baku ikut di-backfill satu kali tanpa duplikasi saat fungsi dijalankan ulang.
+26. Kanal dengan fee 20% + Rp1.000, HPP Real Rp2.295, target margin 30%, dan diskon 20% menghasilkan harga transaksi Rp7.000, harga daftar rekomendasi Rp9.000, harga bayar Rp7.200, fee Rp2.440, diterima Rp4.760, dan margin 34,24%.
+27. Harga daftar manual mengabaikan harga daftar rekomendasi, tetapi diskon dan fee tetap dihitung dari harga bayar setelah diskon.
+28. Kanal yang masih dipakai baris produk tidak dapat dihapus; baris produk×kanal yang sama tidak terduplikasi saat disimpan ulang.
+29. Harga kanal tidak mengubah `products.price` maupun POS; mengubah HPP Real, fee, diskon, atau margin langsung tercermin pada hitungan (live).
 
 ## 9. Di luar MVP
 

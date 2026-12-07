@@ -52,15 +52,21 @@ import {
   useKoreksiStokBahan,
   useSavePengaturanToko,
   useSaveProdukBiaya,
+  useDeleteKanalPenjualan,
+  useDeleteProdukHargaKanal,
   useSaveProduksiHarian,
+  useSaveProdukHargaKanal,
   useSaveResepProduk,
   useStore,
   useTerapkanHargaProduk,
   useUpsertBahanBaku,
+  useUpsertKanalPenjualan,
 } from "@/lib/hooks";
 import { dayKey, formatDateLong, formatRupiah } from "@/lib/format";
 import type {
   BahanBaku,
+  HargaKanalItem,
+  KanalPenjualan,
   MarginItem,
   Product as Produk,
   ProdukBiaya,
@@ -1743,6 +1749,8 @@ function HargaMarginTab({ store }: { store: StoreData }) {
         )}
       </section>
 
+      <KanalPromoSection store={store} />
+
       <section className="rounded-2xl border border-border bg-card shadow-soft">
         <header className="border-b border-border/60 px-4 py-3">
           <h2 className="text-sm font-extrabold text-foreground">Riwayat perubahan harga</h2>
@@ -2073,6 +2081,652 @@ function TerapkanHargaForm({
             <CircleNotch size={16} className="animate-spin" />
           ) : null}
           Terapkan {formatRupiah(item.rekomendasiHarga)}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Seksi kanal & promo (tab Harga & Margin)                            */
+/* ------------------------------------------------------------------ */
+
+function KanalPromoSection({ store }: { store: StoreData }) {
+  const deleteKanal = useDeleteKanalPenjualan();
+  const deleteRow = useDeleteProdukHargaKanal();
+  const saveRow = useSaveProdukHargaKanal();
+  const [kanalFormOpen, setKanalFormOpen] = useState(false);
+  const [editingKanal, setEditingKanal] = useState<KanalPenjualan | null>(null);
+  const [deleteKanalTarget, setDeleteKanalTarget] = useState<KanalPenjualan | null>(null);
+  const [rowTarget, setRowTarget] = useState<HargaKanalItem | null>(null);
+  const [deleteRowTarget, setDeleteRowTarget] = useState<HargaKanalItem | null>(null);
+  const [addProdukId, setAddProdukId] = useState("");
+  const [addKanalId, setAddKanalId] = useState("");
+
+  const produkAktif = store.products.filter((item) => item.active);
+  const kanalAktif = store.kanalPenjualan.filter((item) => item.aktif);
+  const produkPilihan = addProdukId || produkAktif[0]?.id || "";
+  const kanalPilihan =
+    addKanalId || kanalAktif[0]?.id || store.kanalPenjualan[0]?.id || "";
+
+  const selectClassName =
+    "h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
+
+  const handleAddRow = async () => {
+    if (!produkPilihan || !kanalPilihan) return;
+
+    const sudahAda = store.produkHargaKanal.some(
+      (row) => row.produkId === produkPilihan && row.kanalId === kanalPilihan
+    );
+    if (sudahAda) {
+      toast.warning("Baris sudah ada", {
+        description: "Produk ini sudah punya harga di kanal tersebut.",
+      });
+      return;
+    }
+
+    try {
+      await saveRow.mutateAsync({
+        produkId: produkPilihan,
+        kanalId: kanalPilihan,
+        hargaDaftarOverride: null,
+        diskonPersen: 0,
+        marginPersen: null,
+        aktif: true,
+      });
+      toast.success("Baris kanal ditambahkan");
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  const handleDeleteKanal = async () => {
+    if (!deleteKanalTarget) return;
+    try {
+      await deleteKanal.mutateAsync(deleteKanalTarget.id);
+      toast.success("Kanal dihapus", { description: deleteKanalTarget.nama });
+      setDeleteKanalTarget(null);
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  const handleDeleteRow = async () => {
+    if (!deleteRowTarget) return;
+    try {
+      await deleteRow.mutateAsync(deleteRowTarget.id);
+      toast.success("Harga kanal dihapus", {
+        description: `${deleteRowTarget.nama} · ${deleteRowTarget.namaKanal}`,
+      });
+      setDeleteRowTarget(null);
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-border bg-card shadow-soft">
+      <header className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+        <div>
+          <h2 className="text-sm font-extrabold text-foreground">Kanal &amp; promo</h2>
+          <p className="text-[0.68rem] text-muted-foreground">
+            Fee dihitung dari harga setelah diskon. Harga kanal hanya referensi —
+            POS tetap memakai harga jual produk.
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => {
+            setEditingKanal(null);
+            setKanalFormOpen(true);
+          }}
+        >
+          <Plus size={14} />
+          Kanal
+        </Button>
+      </header>
+
+      {store.kanalPenjualan.length === 0 ? (
+        <div className="px-4 py-6 text-center">
+          <p className="text-sm font-bold text-foreground">Belum ada kanal penjualan</p>
+          <p className="mt-1 text-[0.68rem] text-muted-foreground">
+            Tambahkan kanal seperti GoFood, outlet, atau WhatsApp beserta fee-nya,
+            lalu harga produk di kanal itu akan dihitung otomatis.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1.5 border-b border-border/60 px-4 py-3">
+            {store.kanalPenjualan.map((kanal) => (
+              <div
+                key={kanal.id}
+                className="flex items-center gap-1 rounded-full border border-border bg-cream-muted/50 py-1 pr-1 pl-3"
+              >
+                <span className="text-[0.68rem] font-bold text-foreground">
+                  {kanal.nama}
+                </span>
+                <span className="text-[0.62rem] text-muted-foreground">
+                  {formatQty(kanal.feePersen)}%
+                  {kanal.feeTetap > 0 ? ` + ${formatRupiah(kanal.feeTetap)}` : ""}
+                  {!kanal.aktif ? " · nonaktif" : ""}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => {
+                    setEditingKanal(kanal);
+                    setKanalFormOpen(true);
+                  }}
+                  aria-label={`Ubah kanal ${kanal.nama}`}
+                >
+                  <PencilSimple size={12} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setDeleteKanalTarget(kanal)}
+                  aria-label={`Hapus kanal ${kanal.nama}`}
+                >
+                  <Trash size={12} />
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-2 border-b border-border/60 px-4 py-3 sm:flex-row sm:items-end">
+            <div className="flex flex-1 flex-col gap-1.5">
+              <Label htmlFor="kanal-add-produk">Produk</Label>
+              <select
+                id="kanal-add-produk"
+                value={produkPilihan}
+                onChange={(event) => setAddProdukId(event.target.value)}
+                className={selectClassName}
+              >
+                {produkAktif.map((produk) => (
+                  <option key={produk.id} value={produk.id}>
+                    {produk.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-1 flex-col gap-1.5">
+              <Label htmlFor="kanal-add-kanal">Kanal</Label>
+              <select
+                id="kanal-add-kanal"
+                value={kanalPilihan}
+                onChange={(event) => setAddKanalId(event.target.value)}
+                className={selectClassName}
+              >
+                {store.kanalPenjualan.map((kanal) => (
+                  <option key={kanal.id} value={kanal.id}>
+                    {kanal.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleAddRow()}
+              disabled={!produkPilihan || !kanalPilihan || saveRow.isPending}
+            >
+              {saveRow.isPending ? (
+                <CircleNotch size={14} className="animate-spin" />
+              ) : (
+                <Plus size={14} />
+              )}
+              Tambah baris
+            </Button>
+          </div>
+
+          {store.hargaKanalDashboard.length === 0 ? (
+            <EmptyState
+              icon={ChartLineUp}
+              title="Belum ada harga kanal"
+              description="Pilih produk dan kanal lalu tekan Tambah baris. Produk yang tidak dijual di kanal tertentu tidak perlu dibuatkan baris."
+            />
+          ) : (
+            <div className="divide-y divide-border/60">
+              {store.hargaKanalDashboard.map((item) => {
+                const diBawahTarget =
+                  item.marginPersen !== null &&
+                  item.marginPersen < item.marginTargetPersen;
+                return (
+                  <div key={item.id} className="px-4 py-3">
+                    <div className="flex flex-wrap items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-xs font-bold text-foreground">
+                            {item.nama}
+                          </p>
+                          <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                            {item.namaKanal}
+                          </Badge>
+                          {item.hargaDaftarOverride !== null ? (
+                            <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                              harga manual
+                            </Badge>
+                          ) : null}
+                          {!item.valid ? (
+                            <Badge variant="destructive" className="h-4 px-1.5 text-[0.6rem]">
+                              fee + margin terlalu besar
+                            </Badge>
+                          ) : null}
+                          {!item.aktif || !item.aktifProduk || !item.aktifKanal ? (
+                            <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                              nonaktif
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="mt-0.5 text-[0.62rem] text-muted-foreground">
+                          HPP Real {formatRupiah(item.hppRealPerPcs)} · Daftar{" "}
+                          {formatRupiah(item.hargaDaftar)} (rekomendasi{" "}
+                          {formatRupiah(item.hargaDaftarRekomendasi)}) · Diskon{" "}
+                          {formatQty(item.diskonPersen)}%
+                        </p>
+                        <p className="text-[0.62rem] text-muted-foreground">
+                          Bayar {formatRupiah(item.hargaBayar)} · Fee{" "}
+                          {formatRupiah(item.feeNominal)} · Diterima{" "}
+                          <b className="text-foreground">
+                            {formatRupiah(item.diterima)}
+                          </b>
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <p
+                          className={
+                            diBawahTarget
+                              ? "money text-base font-extrabold text-brick"
+                              : "money text-base font-extrabold text-brand-deep"
+                          }
+                        >
+                          {item.marginPersen === null
+                            ? "—"
+                            : `${item.marginPersen.toLocaleString("id-ID")}%`}
+                        </p>
+                        <p className="money text-[0.6rem] text-muted-foreground">
+                          {formatRupiah(item.marginRp)}
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setRowTarget(item)}
+                          >
+                            Atur
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => setDeleteRowTarget(item)}
+                            aria-label={`Hapus harga ${item.nama} di ${item.namaKanal}`}
+                          >
+                            <Trash size={13} />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      <Dialog open={kanalFormOpen} onOpenChange={setKanalFormOpen}>
+        <DialogContent className="sm:max-w-md">
+          {kanalFormOpen ? (
+            <KanalForm
+              key={editingKanal?.id ?? "new"}
+              kanal={editingKanal}
+              onCancel={() => setKanalFormOpen(false)}
+              onSaved={() => setKanalFormOpen(false)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(rowTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRowTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {rowTarget ? (
+            <ProdukHargaKanalForm
+              key={rowTarget.id}
+              item={rowTarget}
+              onCancel={() => setRowTarget(null)}
+              onSaved={() => setRowTarget(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteKanalTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteKanalTarget(null);
+        }}
+        title="Hapus kanal ini?"
+        description={
+          deleteKanalTarget
+            ? `${deleteKanalTarget.nama} akan dihapus. Kanal yang masih dipakai harga produk tidak bisa dihapus sebelum baris produknya dihapus.`
+            : ""
+        }
+        pending={deleteKanal.isPending}
+        onConfirm={() => void handleDeleteKanal()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteRowTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteRowTarget(null);
+        }}
+        title="Hapus harga kanal ini?"
+        description={
+          deleteRowTarget
+            ? `Harga ${deleteRowTarget.nama} di kanal ${deleteRowTarget.namaKanal} akan dihapus. Baris ini bisa ditambahkan lagi kapan saja.`
+            : ""
+        }
+        pending={deleteRow.isPending}
+        onConfirm={() => void handleDeleteRow()}
+      />
+    </section>
+  );
+}
+
+function KanalForm({
+  kanal,
+  onCancel,
+  onSaved,
+}: {
+  kanal: KanalPenjualan | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const saveKanal = useUpsertKanalPenjualan();
+  const [nama, setNama] = useState(kanal?.nama ?? "");
+  const [feePersen, setFeePersen] = useState(
+    kanal ? formatQty(kanal.feePersen) : "0"
+  );
+  const [feeTetap, setFeeTetap] = useState(kanal?.feeTetap ?? 0);
+  const [aktif, setAktif] = useState(kanal?.aktif ?? true);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSave = async () => {
+    setError(null);
+    const fee = parseQty(feePersen);
+
+    if (nama.trim().length < 2) {
+      setError("Nama kanal minimal 2 karakter.");
+      return;
+    }
+    if (fee < 0 || fee > 90) {
+      setError("Fee persen harus antara 0 dan 90.");
+      return;
+    }
+    if (feeTetap < 0) {
+      setError("Fee tetap tidak boleh negatif.");
+      return;
+    }
+
+    try {
+      await saveKanal.mutateAsync({
+        id: kanal?.id,
+        nama: nama.trim(),
+        feePersen: fee,
+        feeTetap,
+        aktif,
+      });
+      toast.success(kanal ? "Kanal diperbarui" : "Kanal ditambahkan");
+      onSaved();
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{kanal ? "Ubah kanal" : "Tambah kanal"}</DialogTitle>
+        <DialogDescription>
+          Fee kanal berlaku untuk semua produk di kanal ini dan dihitung dari
+          harga setelah diskon.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="kanal-nama">Nama kanal</Label>
+          <Input
+            id="kanal-nama"
+            value={nama}
+            onChange={(event) => setNama(event.target.value)}
+            placeholder="Contoh: GoFood"
+            autoFocus
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="kanal-fee-persen">Fee (%)</Label>
+            <Input
+              id="kanal-fee-persen"
+              value={feePersen}
+              onChange={(event) => setFeePersen(event.target.value)}
+              inputMode="decimal"
+              placeholder="20"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="kanal-fee-tetap">Fee tetap (Rp)</Label>
+            <CurrencyInput
+              id="kanal-fee-tetap"
+              value={feeTetap}
+              onValueChange={setFeeTetap}
+            />
+          </div>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <input
+            type="checkbox"
+            checked={aktif}
+            onChange={(event) => setAktif(event.target.checked)}
+            className="size-4"
+          />
+          Kanal aktif
+        </label>
+
+        {error ? (
+          <p className="rounded-lg bg-brick-soft px-3 py-2 text-xs font-semibold text-brick">
+            {error}
+          </p>
+        ) : null}
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={saveKanal.isPending}>
+          Batal
+        </Button>
+        <Button type="button" onClick={() => void handleSave()} disabled={saveKanal.isPending}>
+          {saveKanal.isPending ? (
+            <CircleNotch size={16} className="animate-spin" />
+          ) : null}
+          Simpan kanal
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function ProdukHargaKanalForm({
+  item,
+  onCancel,
+  onSaved,
+}: {
+  item: HargaKanalItem;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const saveRow = useSaveProdukHargaKanal();
+  const [pakaiManual, setPakaiManual] = useState(item.hargaDaftarOverride !== null);
+  const [hargaManual, setHargaManual] = useState(
+    item.hargaDaftarOverride ?? item.hargaDaftarRekomendasi
+  );
+  const [diskon, setDiskon] = useState(formatQty(item.diskonPersen));
+  const [pakaiMarginSendiri, setPakaiMarginSendiri] = useState(
+    item.marginPersenOverride !== null
+  );
+  const [margin, setMargin] = useState(
+    item.marginPersenOverride !== null
+      ? formatQty(item.marginPersenOverride)
+      : formatQty(item.marginTargetPersen)
+  );
+  const [aktif, setAktif] = useState(item.aktif);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSave = async () => {
+    setError(null);
+    const diskonNilai = parseQty(diskon);
+    const marginNilai = parseQty(margin);
+
+    if (diskonNilai < 0 || diskonNilai > 95) {
+      setError("Diskon harus antara 0 dan 95 persen.");
+      return;
+    }
+    if (pakaiManual && hargaManual <= 0) {
+      setError("Harga daftar manual harus lebih dari nol.");
+      return;
+    }
+    if (pakaiMarginSendiri && (marginNilai < 0 || marginNilai > 95)) {
+      setError("Margin harus antara 0 dan 95 persen.");
+      return;
+    }
+
+    try {
+      await saveRow.mutateAsync({
+        produkId: item.produkId,
+        kanalId: item.kanalId,
+        hargaDaftarOverride: pakaiManual ? hargaManual : null,
+        diskonPersen: diskonNilai,
+        marginPersen: pakaiMarginSendiri ? marginNilai : null,
+        aktif,
+      });
+      toast.success("Harga kanal disimpan", {
+        description: `${item.nama} · ${item.namaKanal} · diskon ${formatQty(diskonNilai)}%`,
+      });
+      onSaved();
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {item.nama} di {item.namaKanal}
+        </DialogTitle>
+        <DialogDescription>
+          Harga rekomendasi kanal dihitung live dari HPP Real, fee kanal, dan
+          margin target. Fee dihitung dari harga setelah diskon.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-3">
+        <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.68rem] text-muted-foreground">
+          HPP Real {formatRupiah(item.hppRealPerPcs)} · Fee{" "}
+          {formatQty(item.feePersen)}%
+          {item.feeTetap > 0 ? ` + ${formatRupiah(item.feeTetap)}` : ""} ·
+          rekomendasi daftar {formatRupiah(item.hargaDaftarRekomendasi)}
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <input
+            type="checkbox"
+            checked={pakaiManual}
+            onChange={(event) => setPakaiManual(event.target.checked)}
+            className="size-4"
+          />
+          Pakai harga daftar manual
+        </label>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="kanal-harga-manual">Harga daftar manual (Rp)</Label>
+          <CurrencyInput
+            id="kanal-harga-manual"
+            value={hargaManual}
+            onValueChange={setHargaManual}
+            disabled={!pakaiManual}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="kanal-diskon">Diskon promo (%)</Label>
+          <Input
+            id="kanal-diskon"
+            value={diskon}
+            onChange={(event) => setDiskon(event.target.value)}
+            inputMode="decimal"
+            placeholder="0"
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <input
+            type="checkbox"
+            checked={pakaiMarginSendiri}
+            onChange={(event) => setPakaiMarginSendiri(event.target.checked)}
+            className="size-4"
+          />
+          Pakai margin sendiri (bukan target toko {formatQty(item.marginTargetPersen)}%)
+        </label>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="kanal-margin">Margin (%)</Label>
+          <Input
+            id="kanal-margin"
+            value={margin}
+            onChange={(event) => setMargin(event.target.value)}
+            inputMode="decimal"
+            disabled={!pakaiMarginSendiri}
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <input
+            type="checkbox"
+            checked={aktif}
+            onChange={(event) => setAktif(event.target.checked)}
+            className="size-4"
+          />
+          Baris aktif
+        </label>
+
+        {error ? (
+          <p className="rounded-lg bg-brick-soft px-3 py-2 text-xs font-semibold text-brick">
+            {error}
+          </p>
+        ) : null}
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={saveRow.isPending}>
+          Batal
+        </Button>
+        <Button type="button" onClick={() => void handleSave()} disabled={saveRow.isPending}>
+          {saveRow.isPending ? (
+            <CircleNotch size={16} className="animate-spin" />
+          ) : null}
+          Simpan
         </Button>
       </DialogFooter>
     </>

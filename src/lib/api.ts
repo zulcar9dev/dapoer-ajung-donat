@@ -620,4 +620,39 @@ export const api = {
       hargaBaru: result.hargaBaru ?? 0,
     };
   },
+
+  async upsertKanalPenjualan(input: {
+    id?: string;
+    nama: string;
+    feePersen: number;
+    feeTetap: number;
+    aktif: boolean;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("upsert_kanal_penjualan", { p_input: input });
+    return { store: requireStore(result) };
+  },
+
+  async deleteKanalPenjualan(id: string): Promise<{ store: StoreData }> {
+    const result = await call("delete_kanal_penjualan", { p_id: id });
+    return { store: requireStore(result) };
+  },
+
+  async saveProdukHargaKanal(input: {
+    produkId: string;
+    kanalId: string;
+    hargaDaftarOverride: number | null;
+    diskonPersen: number;
+    marginPersen: number | null;
+    aktif: boolean;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("save_produk_harga_kanal", {
+      p_input: input,
+    });
+    return { store: requireStore(result) };
+  },
+
+  async deleteProdukHargaKanal(id: string): Promise<{ store: StoreData }> {
+    const result = await call("delete_produk_harga_kanal", { p_id: id });
+    return { store: requireStore(result) };
+  },
 };

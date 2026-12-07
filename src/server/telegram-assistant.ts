@@ -77,6 +77,30 @@ type SnapshotMutasi = {
   createdAt: string;
 };
 
+type SnapshotKanal = {
+  id: string;
+  nama: string;
+  feePersen: number;
+  feeTetap: number;
+  aktif: boolean;
+};
+
+type SnapshotHargaKanal = {
+  id: string;
+  produkId: string;
+  kanalId: string;
+  nama: string;
+  namaKanal: string;
+  feePersen: number;
+  feeTetap: number;
+  diskonPersen: number;
+  hargaDaftar: number;
+  hargaBayar: number;
+  diterima: number;
+  marginPersen: number | null;
+  valid: boolean;
+};
+
 export type AssistantSnapshot = {
   storeName: string;
   products: SnapshotProduct[];
@@ -86,6 +110,8 @@ export type AssistantSnapshot = {
   produksiHarian: SnapshotProduksi[];
   bahanHarga: SnapshotHarga[];
   stokMutasi: SnapshotMutasi[];
+  kanalPenjualan: SnapshotKanal[];
+  hargaKanalDashboard: SnapshotHargaKanal[];
 };
 
 export type AssistantReply = {
@@ -246,6 +272,7 @@ function buildMenu(snapshot: AssistantSnapshot): AssistantReply {
       "/koreksi <i>nama bahan</i> — koreksi stok (wajib alasan)",
       "/ringkasan — rekap hari ini",
       "/ekspor — kirim CSV HPP &amp; margin",
+      "/kanal <i>nama produk</i> — harga per kanal",
       "/batal — batalkan struk/aksi yang menunggu",
       "",
       "Perubahan harga/stok hanya disimpan setelah Anda menekan tombol konfirmasi.",
@@ -541,6 +568,69 @@ function buildMarginCsv(snapshot: AssistantSnapshot): string {
   return `\uFEFF${[header, ...rows]
     .map((row) => row.map(escapeCsvCell).join(";"))
     .join("\n")}`;
+}
+
+function formatKanalList(snapshot: AssistantSnapshot): AssistantReply {
+  const kanals = snapshot.kanalPenjualan ?? [];
+  const rows = snapshot.hargaKanalDashboard ?? [];
+
+  if (kanals.length === 0) {
+    return {
+      text: "🏪 Belum ada kanal penjualan. Tambahkan lewat web di tab Harga &amp; Margin, seksi Kanal &amp; Promo.",
+    };
+  }
+
+  return {
+    text: [
+      `🏪 <b>Kanal penjualan (${kanals.length})</b>`,
+      "",
+      ...kanals.map((kanal) => {
+        const count = rows.filter((row) => row.kanalId === kanal.id).length;
+        return `• <b>${escapeHtml(kanal.nama)}</b> — fee ${formatQty(
+          kanal.feePersen
+        )}%${kanal.feeTetap > 0 ? ` + ${rupiah(kanal.feeTetap)}` : ""}${
+          kanal.aktif ? "" : " (nonaktif)"
+        } · ${count} produk`;
+      }),
+      "",
+      "Ketik /kanal diikuti nama produk untuk melihat harga per kanal.",
+    ].join("\n"),
+  };
+}
+
+function formatKanalProduk(
+  snapshot: AssistantSnapshot,
+  product: SnapshotProduct
+): AssistantReply {
+  const rows = (snapshot.hargaKanalDashboard ?? []).filter(
+    (row) => row.produkId === product.id
+  );
+
+  if (rows.length === 0) {
+    return {
+      text: `🏪 <b>${escapeHtml(product.name)}</b> belum punya harga di kanal mana pun.\nTambahkan barisnya lewat web (tab Harga &amp; Margin → Kanal &amp; Promo).`,
+    };
+  }
+
+  return {
+    text: [
+      `🏪 <b>Harga kanal ${escapeHtml(product.name)}</b>`,
+      "<i>Harga referensi — POS tetap memakai harga jual produk.</i>",
+      "",
+      ...rows.map((row) =>
+        [
+          `<b>${escapeHtml(row.namaKanal)}</b>`,
+          `Daftar ${rupiah(row.hargaDaftar)} · diskon ${formatQty(row.diskonPersen)}%`,
+          `Bayar ${rupiah(row.hargaBayar)} · diterima ${rupiah(row.diterima)}`,
+          `Margin ${
+            row.marginPersen === null
+              ? "—"
+              : `${row.marginPersen.toLocaleString("id-ID")}%`
+          }${row.valid ? "" : " · ⚠️ fee + margin terlalu besar"}`,
+        ].join("\n")
+      ),
+    ].join("\n\n"),
+  };
 }
 
 function buildExportReply(snapshot: AssistantSnapshot): AssistantReply {
@@ -1106,6 +1196,28 @@ export async function handleAssistantText(
 
   if (command === "/ekspor") {
     return buildExportReply(snapshot);
+  }
+
+  if (command === "/kanal") {
+    if (!rest) {
+      return formatKanalList(snapshot);
+    }
+
+    const { match, candidates } = findProduct(snapshot, rest);
+    if (!match) {
+      return {
+        text:
+          candidates.length > 1
+            ? [
+                "Produk yang cocok lebih dari satu:",
+                ...candidates.slice(0, 10).map((row) => `• ${escapeHtml(row.name)}`),
+                "",
+                "Ketik nama yang lebih spesifik.",
+              ].join("\n")
+            : `Produk "${escapeHtml(rest)}" tidak ditemukan.`,
+      };
+    }
+    return formatKanalProduk(snapshot, match);
   }
 
   return {
