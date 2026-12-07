@@ -106,6 +106,10 @@ export type Order = {
   completedAt?: string;
   cancelledAt?: string;
   returnedItems?: ReturnedItem[];
+  kanalId?: ID | null;
+  kanalNama?: string | null;
+  feeKanal?: number;
+  diterima?: number;
 };
 
 export type Expense = {
@@ -416,6 +420,7 @@ export type OrderInput = {
   courierCost: number;
   notes: string;
   items: LineInput[];
+  kanalId?: ID | null;
   initialPayment?: {
     amount: number;
     method: PaymentMethod;

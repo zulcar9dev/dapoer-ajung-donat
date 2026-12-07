@@ -290,6 +290,11 @@ function OrderCard({ order }: { order: Order }) {
               {order.customerName}
             </p>
             <OrderStatusBadge status={order.status} />
+            {order.kanalNama ? (
+              <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.58rem] font-bold text-brand-deep">
+                {order.kanalNama}
+              </span>
+            ) : null}
           </div>
           <p className="mt-1 text-[0.68rem] text-muted-foreground">
             {order.code} · {formatSchedule(order.scheduledAt)}

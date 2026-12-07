@@ -207,7 +207,9 @@ Bot hanya untuk pemilik toko dan memiliki perilaku berikut:
 - `store_members.role` berisi `owner`, `admin`, atau `kasir`. Penegakan ada di database: trigger `role_guard` menolak tulisan kasir ke tabel dapur/harga/produk/kanal, dan `reset_demo_data` hanya untuk owner. Admin dapur boleh operasional penuh kecuali reset dan kelola tim.
 - Kelola anggota hanya oleh owner lewat `POST /api/anggota` (undang dengan email+nama+kata sandi sementara dan peran admin/kasir, ubah peran, hapus anggota). UI berada di halaman Lainnya seksi "Tim toko".
 - `audit_log` mencatat insert/update/delete tabel penting (produk, kategori, bahan, resep, pengaturan, produksi, pembelian, kanal, harga kanal, penjualan, pesanan, biaya, anggota) melalui trigger; UPDATE hanya mencatat kolom yang berubah. Setiap baris menyimpan pelaku (`app.user_id`), sumber (`web`/`telegram` lewat `app.audit_sumber`), dan waktu. Snapshot menyediakan 100 entri terakhir; UI di halaman Lainnya seksi "Log audit".
-- POS dapat memilih kanal aktif pada "Sumber penjualan". Bila baris produk×kanal aktif ada, harga satuan memakai harga bayar kanal dari `harga_kanal_internal` (ditolak bila tidak valid); bila tidak ada baris, fallback ke `products.price`. `sales` menyimpan snapshot `kanal_id`, `kanal_nama`, `fee_kanal` (fee% dari total + fee tetap per pcs), dan `diterima`. Pesanan belum memakai kanal.
+- POS dapat memilih kanal aktif pada "Sumber penjualan". Bila baris produk×kanal aktif ada, harga satuan memakai harga bayar kanal dari `harga_kanal_internal` (ditolak bila tidak valid); bila tidak ada baris, fallback ke `products.price`. `sales` menyimpan snapshot `kanal_id`, `kanal_nama`, `fee_kanal` (fee% dari total + fee tetap per pcs), dan `diterima`. Hal yang sama berlaku untuk pesanan (`orders` menyimpan snapshot yang sama; fee dihitung dari subtotal produk).
+- Resep per produk dapat ber-mode `pcs` atau `batch` (`products.resep_mode`, `batch_yield` = hasil pcs per batch). Baris resep bertipe `bahan` atau `produk` (sub-resep): qty selalu basis mode (per pcs/per batch), HPP per pcs membagi qty dengan yield, dan komponen memakai HPP Real-nya sendiri. Siklus sub-resep dan komponen diri sendiri ditolak. Produksi memotong bahan sesuai qty×hasil/yield dan memotong stok produk komponen (`stock_balances` + mutasi `manual`).
+- Impor CSV tersedia untuk bahan baku (Dapur) dan produk satuan (halaman Produk) dengan pratinjau validasi per baris dan unduhan template. Bahan dengan nama sama diperbarui tanpa mengubah stok; produk dengan nama sama dilewati; paket tidak dapat diimpor.
 
 ### 5.8 Resep dan HPP
 
@@ -473,6 +475,9 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 30. Kasir tidak dapat menulis bahan baku, pengaturan toko, atau harga (RPC ditolak, baris tidak dibuat); admin dapat menulis data dapur tetapi ditolak saat reset demo; owner dapat melakukan keduanya. Hanya owner yang dapat mengundang/mengubah peran/menghapus anggota.
 31. Perubahan harga produk lewat Telegram tercatat di audit log dengan sumber `telegram` dan nilai `dari`/`ke` yang benar; perubahan lewat web bersumber `web`.
 32. Penjualan POS via kanal GoFood (fee 20% + Rp1.000) untuk 2 Donat ber-harga bayar kanal Rp7.200 menghasilkan total Rp14.400, fee Rp4.880, diterima Rp9.520, dan nama kanal tersimpan pada transaksi.
+33. Resep batch 50 pcs berisi tepung 5 kg dan glaze 25 pcs (HPP Real glaze Rp810, biaya langsung+kemasan Rp500/pcs) menghasilkan HPP Real Rp2.842/pcs; produksi 100 pcs memotong tepung 10 kg dan stok glaze 50 pcs.
+34. Siklus sub-resep (glaze memakai donat yang memakai glaze) dan komponen diri sendiri ditolak; impor CSV dengan baris tidak valid menampilkan error per baris dan hanya baris valid yang disimpan.
+35. Pesanan via kanal GoFood untuk 2 Donat menghasilkan total Rp14.400, fee Rp4.880, diterima Rp9.520; mengubah pesanan menjadi 1 pcs menghasilkan total Rp7.200 dan diterima Rp4.760.
 
 ## 9. Di luar MVP
 

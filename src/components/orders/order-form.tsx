@@ -124,16 +124,45 @@ export function OrderForm({
   );
   const [initialPayment, setInitialPayment] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [kanalId, setKanalId] = useState(order?.kanalId ?? "");
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [shortages, setShortages] = useState<StockShortage[]>([]);
   const [conflictOpen, setConflictOpen] = useState(false);
 
-  const products = store.products;
+  const kanalAktif = store.kanalPenjualan.filter((item) => item.aktif);
+  const products = useMemo(() => {
+    if (!kanalId) return store.products;
+    const hargaKanal = new Map<string, number>();
+    for (const row of store.hargaKanalDashboard) {
+      if (row.kanalId === kanalId && row.aktif && row.valid) {
+        hargaKanal.set(row.produkId, row.hargaBayar);
+      }
+    }
+    if (hargaKanal.size === 0) return store.products;
+    return store.products.map((product) => {
+      const harga = hargaKanal.get(product.id);
+      return harga !== undefined ? { ...product, price: harga } : product;
+    });
+  }, [store, kanalId]);
   const subtotal = cartSubtotal(products, lines);
   const itemCount = cartItemCount(lines);
   const total = subtotal + (fulfillment === "delivery" ? shippingCharged : 0);
+  const kanalPilihan = kanalAktif.find((item) => item.id === kanalId) ?? null;
+  const feeEstimasi = kanalPilihan
+    ? lines.reduce((sum, line) => {
+        const product = products.find((item) => item.id === line.productId);
+        if (!product) return sum;
+        return (
+          sum +
+          Math.round(
+            (product.price * line.quantity * Number(kanalPilihan.feePersen)) / 100
+          ) +
+          kanalPilihan.feeTetap * line.quantity
+        );
+      }, 0)
+    : 0;
   const pending = createOrder.isPending || updateOrder.isPending;
 
   // Stok pesanan lama sudah terpotong, jadi picker hanya perlu menahan
@@ -224,6 +253,7 @@ export function OrderForm({
         productId: line.productId,
         quantity: line.quantity,
       })),
+      kanalId: kanalId || null,
       initialPayment:
         mode === "create" && initialPayment > 0
           ? { amount: initialPayment, method: paymentMethod }
@@ -324,6 +354,30 @@ export function OrderForm({
                   inputMode="tel"
                 />
               </div>
+            </div>
+
+            <div className="mt-3 flex max-w-sm flex-col gap-1.5">
+              <Label htmlFor="order-kanal">Sumber penjualan (kanal)</Label>
+              <select
+                id="order-kanal"
+                value={kanalId}
+                onChange={(event) => setKanalId(event.target.value)}
+                className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+              >
+                <option value="">Langsung (harga normal)</option>
+                {kanalAktif.map((kanal) => (
+                  <option key={kanal.id} value={kanal.id}>
+                    {kanal.nama} — fee {kanal.feePersen}%
+                    {kanal.feeTetap > 0
+                      ? ` + Rp ${kanal.feeTetap.toLocaleString("id-ID")}`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[0.62rem] text-muted-foreground">
+                Produk dengan baris kanal memakai harga bayar kanal; fee
+                tercatat otomatis di pesanan.
+              </p>
             </div>
           </Section>
 
@@ -505,6 +559,16 @@ export function OrderForm({
                   {formatRupiah(fulfillment === "delivery" ? shippingCharged : 0)}
                 </dd>
               </div>
+              {kanalPilihan ? (
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">
+                    Fee {kanalPilihan.nama} (estimasi)
+                  </dt>
+                  <dd className="money font-semibold text-brick">
+                    −{formatRupiah(feeEstimasi)}
+                  </dd>
+                </div>
+              ) : null}
               <div className="flex items-baseline justify-between border-t border-border pt-2">
                 <dt className="text-sm font-bold text-foreground">Total</dt>
                 <dd className="money text-lg font-extrabold text-brand-deep">

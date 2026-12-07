@@ -234,6 +234,24 @@ export default function PesananDetailPage() {
                   {formatRupiah(order.courierCost)}
                 </dd>
               </div>
+              {order.kanalNama ? (
+                <>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">
+                      Kanal {order.kanalNama} · fee
+                    </dt>
+                    <dd className="money font-semibold text-brick">
+                      −{formatRupiah(order.feeKanal ?? 0)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Diterima (setelah fee)</dt>
+                    <dd className="money font-semibold text-foreground">
+                      {formatRupiah(order.diterima ?? order.total)}
+                    </dd>
+                  </div>
+                </>
+              ) : null}
               <div className="flex items-baseline justify-between border-t border-border pt-2">
                 <dt className="text-sm font-bold text-foreground">Total tagihan</dt>
                 <dd className="money text-lg font-extrabold text-brand-deep">
