@@ -56,6 +56,7 @@ import {
   useDeleteProdukHargaKanal,
   useSaveProduksiHarian,
   useSaveProdukHargaKanal,
+  useSaveModeResepProduk,
   useSaveResepProduk,
   useStore,
   useTerapkanHargaProduk,
@@ -769,7 +770,10 @@ function ResepTab({ store }: { store: StoreData }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ResepItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ResepItem | null>(null);
+  const [modePilihan, setModePilihan] = useState<"pcs" | "batch" | null>(null);
+  const [yieldText, setYieldText] = useState<string | null>(null);
   const deleteResep = useDeleteResepProduk();
+  const saveMode = useSaveModeResepProduk();
 
   const produk = store.products.find((item) => item.id === produkId) ?? null;
   const rows = store.resep.filter((item) => item.produkId === produkId);
@@ -778,17 +782,87 @@ function ResepTab({ store }: { store: StoreData }) {
     for (const item of store.bahanBaku) map.set(item.id, item);
     return map;
   }, [store.bahanBaku]);
+  const produkById = useMemo(() => {
+    const map = new Map<string, Produk>();
+    for (const item of store.products) map.set(item.id, item);
+    return map;
+  }, [store.products]);
+  const marginById = useMemo(() => {
+    const map = new Map<string, MarginItem>();
+    for (const item of store.marginDashboard) map.set(item.produkId, item);
+    return map;
+  }, [store.marginDashboard]);
+
+  const modeAktif = modePilihan ?? produk?.resepMode ?? "pcs";
+  const yieldNilai =
+    yieldText ??
+    (produk?.batchYield ? formatQty(produk.batchYield) : "");
+  const yieldAktif =
+    modeAktif === "batch" ? Math.max(parseQty(yieldNilai), 0.001) : 1;
+  const modeBerubah =
+    modePilihan !== null && modePilihan !== (produk?.resepMode ?? "pcs");
+  const yieldBerubah =
+    modeAktif === "batch" &&
+    parseQty(yieldNilai) !== (produk?.batchYield ?? null);
+  const komponenOptions = singles.filter(
+    (item) => item.id !== produkId && item.active
+  );
+
+  const handleSaveMode = async () => {
+    if (!produkId) return;
+    if (modeAktif === "batch" && parseQty(yieldNilai) <= 0) {
+      toast.error("Hasil per batch harus lebih dari nol.");
+      return;
+    }
+    try {
+      await saveMode.mutateAsync({
+        produkId,
+        mode: modeAktif,
+        batchYield: modeAktif === "batch" ? parseQty(yieldNilai) : null,
+      });
+      setModePilihan(null);
+      setYieldText(null);
+      toast.success("Mode resep disimpan", {
+        description:
+          modeAktif === "batch"
+            ? `${produk?.name ?? "Produk"} · per batch (${formatQty(parseQty(yieldNilai))} pcs)`
+            : `${produk?.name ?? "Produk"} · per pcs`,
+      });
+    } catch (err) {
+      showApiError(err);
+    }
+  };
 
   const rincian = rows
     .map((row) => {
-      const bahan = bahanById.get(row.bahanBakuId);
+      const bahan =
+        row.tipe === "bahan" && row.bahanBakuId
+          ? bahanById.get(row.bahanBakuId)
+          : null;
+      const komponen =
+        row.tipe === "produk" && row.produkKomponenId
+          ? produkById.get(row.produkKomponenId) ?? null
+          : null;
+      const hargaSatuan = bahan
+        ? bahan.hargaPokokPerSatuan
+        : komponen
+          ? marginById.get(komponen.id)?.hppRealPerPcs ?? 0
+          : 0;
+      const qtyEff = row.qty / yieldAktif;
       return {
         row,
-        bahan,
-        subtotal: bahan ? Math.round(row.qtyPerPcs * bahan.hargaPokokPerSatuan) : 0,
+        bahan: bahan ?? null,
+        komponen,
+        hargaSatuan,
+        qtyEff,
+        subtotal: Math.round(qtyEff * hargaSatuan),
+        nama:
+          bahan?.name ??
+          komponen?.name ??
+          (row.tipe === "produk" ? "Komponen sudah dihapus" : "Bahan sudah dihapus"),
       };
     })
-    .sort((a, b) => (a.bahan?.name ?? "").localeCompare(b.bahan?.name ?? ""));
+    .sort((a, b) => a.nama.localeCompare(b.nama));
 
   const hppBahan = rincian.reduce((sum, item) => sum + item.subtotal, 0);
   const marginItem = store.marginDashboard.find((item) => item.produkId === produkId);
@@ -843,7 +917,11 @@ function ResepTab({ store }: { store: StoreData }) {
           <select
             id="resep-produk"
             value={produkId}
-            onChange={(event) => setProdukId(event.target.value)}
+            onChange={(event) => {
+              setProdukId(event.target.value);
+              setModePilihan(null);
+              setYieldText(null);
+            }}
             className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
           >
             {pilihan.map((item) => (
@@ -853,9 +931,60 @@ function ResepTab({ store }: { store: StoreData }) {
             ))}
           </select>
           <p className="text-[0.68rem] text-muted-foreground">
-            HPP dihitung dari qty bahan per pcs dikali harga pokok bahan saat ini.
+            HPP dihitung dari qty bahan/komponen dikali harga pokok saat ini.
           </p>
         </div>
+
+        {produk?.type === "single" ? (
+          <div className="mt-3 flex flex-col gap-2 rounded-xl bg-cream-muted/50 px-3.5 py-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex min-w-[160px] flex-1 flex-col gap-1.5">
+                <Label htmlFor="resep-mode">Mode qty resep</Label>
+                <select
+                  id="resep-mode"
+                  value={modeAktif}
+                  onChange={(event) =>
+                    setModePilihan(event.target.value as "pcs" | "batch")
+                  }
+                  className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+                >
+                  <option value="pcs">Per pcs</option>
+                  <option value="batch">Per batch</option>
+                </select>
+              </div>
+              {modeAktif === "batch" ? (
+                <div className="flex min-w-[140px] flex-1 flex-col gap-1.5">
+                  <Label htmlFor="resep-yield">Hasil per batch (pcs)</Label>
+                  <Input
+                    id="resep-yield"
+                    value={yieldNilai}
+                    onChange={(event) => setYieldText(event.target.value)}
+                    inputMode="decimal"
+                    placeholder="Contoh: 50"
+                  />
+                </div>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleSaveMode()}
+                disabled={(!modeBerubah && !yieldBerubah) || saveMode.isPending}
+              >
+                {saveMode.isPending ? (
+                  <CircleNotch size={14} className="animate-spin" />
+                ) : null}
+                Simpan mode
+              </Button>
+            </div>
+            <p className="text-[0.68rem] leading-relaxed text-muted-foreground">
+              {modeAktif === "batch"
+                ? "Qty baris resep adalah kebutuhan untuk 1 batch. HPP per pcs membagi total batch dengan hasilnya."
+                : "Qty baris resep adalah kebutuhan untuk 1 pcs produk."}{" "}
+              Mengubah mode akan menafsirkan ulang qty baris yang sudah ada.
+            </p>
+          </div>
+        ) : null}
       </section>
 
       <div className="grid gap-2.5 sm:grid-cols-3">
@@ -889,57 +1018,69 @@ function ResepTab({ store }: { store: StoreData }) {
             <h2 className="text-sm font-extrabold text-foreground">Komposisi resep</h2>
             <p className="text-[0.68rem] text-muted-foreground">
               {rows.length > 0
-                ? `${rows.length} bahan untuk ${produk?.name ?? "produk ini"}`
-                : "Belum ada bahan pada resep produk ini"}
+                ? `${rows.length} baris untuk ${produk?.name ?? "produk ini"}`
+                : "Belum ada baris pada resep produk ini"}
             </p>
           </div>
           <Button
             type="button"
             size="sm"
             onClick={openNew}
-            disabled={store.bahanBaku.length === 0}
+            disabled={store.bahanBaku.length === 0 && komponenOptions.length === 0}
           >
             <Plus size={14} weight="bold" />
-            Tambah bahan
+            Tambah baris
           </Button>
         </header>
 
-        {store.bahanBaku.length === 0 ? (
-          <EmptyState
-            icon={Flask}
-            title="Bahan baku masih kosong"
-            description="Konfirmasi struk di bot Telegram atau tambahkan bahan baku manual, lalu susun resep di sini."
-          />
-        ) : rows.length === 0 ? (
+        {rows.length === 0 ? (
           <EmptyState
             icon={CookingPot}
             title="Resep belum diisi"
-            description="Tambahkan bahan dan qty per pcs agar HPP produk ini bisa dihitung."
+            description={
+              modeAktif === "batch"
+                ? "Tambahkan bahan atau produk komponen beserta kebutuhan per batch agar HPP per pcs bisa dihitung."
+                : "Tambahkan bahan atau produk komponen beserta kebutuhan per pcs agar HPP bisa dihitung."
+            }
             action={
               <Button type="button" size="sm" onClick={openNew}>
                 <Plus size={14} weight="bold" />
-                Tambah bahan
+                Tambah baris
               </Button>
             }
           />
         ) : (
           <div className="divide-y divide-border/60">
-            {rincian.map(({ row, bahan, subtotal }) => (
+            {rincian.map(({ row, bahan, komponen, hargaSatuan, qtyEff, subtotal, nama }) => (
               <div key={row.id} className="flex items-center gap-3 px-4 py-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-cream-muted text-cocoa">
-                  <Grains size={17} weight="duotone" />
+                <span
+                  className={
+                    komponen
+                      ? "flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-deep"
+                      : "flex size-9 shrink-0 items-center justify-center rounded-lg bg-cream-muted text-cocoa"
+                  }
+                >
+                  {komponen ? (
+                    <CookingPot size={17} weight="duotone" />
+                  ) : (
+                    <Grains size={17} weight="duotone" />
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-bold text-foreground">
-                    {bahan?.name ?? "Bahan sudah dihapus"}
+                    {nama}
+                    {komponen ? (
+                      <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 py-0.5 text-[0.55rem] font-bold text-brand-deep">
+                        komponen
+                      </span>
+                    ) : null}
                   </p>
                   <p className="text-[0.62rem] text-muted-foreground">
-                    {formatQty(row.qtyPerPcs)} {satuanLabel(bahan?.satuan ?? "pcs")} / pcs
-                    {bahan
-                      ? ` · ${formatRupiah(bahan.hargaPokokPerSatuan)} per ${satuanLabel(
-                          bahan.satuan
-                        )}`
-                      : ""}
+                    {formatQty(row.qty)}{" "}
+                    {satuanLabel(bahan?.satuan ?? komponen?.unit ?? "pcs")}{" "}
+                    {modeAktif === "batch" ? "/ batch" : "/ pcs"} · efektif{" "}
+                    {formatQty(qtyEff)} / pcs · {formatRupiah(hargaSatuan)} per{" "}
+                    {satuanLabel(bahan?.satuan ?? komponen?.unit ?? "pcs")}
                   </p>
                 </div>
                 <p className="money shrink-0 text-sm font-extrabold text-foreground">
@@ -951,8 +1092,8 @@ function ResepTab({ store }: { store: StoreData }) {
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => openEdit(row)}
-                    aria-label={`Ubah resep ${bahan?.name ?? ""}`}
-                    disabled={!bahan}
+                    aria-label={`Ubah resep ${nama}`}
+                    disabled={row.tipe === "bahan" ? !bahan : !komponen}
                   >
                     <PencilSimple size={14} />
                   </Button>
@@ -962,7 +1103,7 @@ function ResepTab({ store }: { store: StoreData }) {
                     size="icon-sm"
                     onClick={() => setDeleteTarget(row)}
                     className="text-muted-foreground hover:bg-brick-soft hover:text-brick"
-                    aria-label={`Hapus resep ${bahan?.name ?? ""}`}
+                    aria-label={`Hapus resep ${nama}`}
                   >
                     <Trash size={14} />
                   </Button>
@@ -970,7 +1111,7 @@ function ResepTab({ store }: { store: StoreData }) {
               </div>
             ))}
             <div className="flex items-center justify-between gap-3 bg-cream-muted/40 px-4 py-3">
-              <p className="text-xs font-bold text-foreground">Total HPP bahan</p>
+              <p className="text-xs font-bold text-foreground">Total bahan &amp; komponen</p>
               <p className="money text-sm font-extrabold text-foreground">
                 {formatRupiah(hppBahan)}
               </p>
@@ -1023,6 +1164,8 @@ function ResepTab({ store }: { store: StoreData }) {
               produkId={produkId}
               resep={editing}
               store={store}
+              batchYield={yieldAktif}
+              modeBatch={modeAktif === "batch"}
               onCancel={() => setFormOpen(false)}
               onSaved={() => setFormOpen(false)}
             />
@@ -1035,10 +1178,10 @@ function ResepTab({ store }: { store: StoreData }) {
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-        title="Hapus bahan dari resep?"
+        title="Hapus baris resep?"
         description={
           deleteTarget
-            ? `${bahanById.get(deleteTarget.bahanBakuId)?.name ?? "Bahan"} akan dihapus dari resep ${
+            ? `${deleteTarget.tipe === "produk" ? produkById.get(deleteTarget.produkKomponenId ?? "")?.name ?? "Komponen" : bahanById.get(deleteTarget.bahanBakuId ?? "")?.name ?? "Bahan"} akan dihapus dari resep ${
                 produk?.name ?? "produk ini"
               }.`
             : ""
@@ -1054,46 +1197,73 @@ function ResepForm({
   produkId,
   resep,
   store,
+  batchYield,
+  modeBatch,
   onCancel,
   onSaved,
 }: {
   produkId: string;
   resep: ResepItem | null;
   store: StoreData;
+  batchYield: number;
+  modeBatch: boolean;
   onCancel: () => void;
   onSaved: () => void;
 }) {
   const saveResep = useSaveResepProduk();
+  const [tipe, setTipe] = useState<"bahan" | "produk">(resep?.tipe ?? "bahan");
   const [bahanBakuId, setBahanBakuId] = useState(
     resep?.bahanBakuId ?? store.bahanBaku[0]?.id ?? ""
   );
-  const [qty, setQty] = useState(resep ? formatQty(resep.qtyPerPcs) : "1");
+  const komponenOptions = store.products.filter(
+    (item) => item.type === "single" && item.active && item.id !== produkId
+  );
+  const [komponenId, setKomponenId] = useState(
+    resep?.produkKomponenId ?? komponenOptions[0]?.id ?? ""
+  );
+  const [qty, setQty] = useState(resep ? formatQty(resep.qty) : "1");
   const [error, setError] = useState<string | null>(null);
 
   const bahan = store.bahanBaku.find((item) => item.id === bahanBakuId) ?? null;
+  const komponen =
+    store.products.find((item) => item.id === komponenId) ?? null;
+  const hargaSatuan =
+    tipe === "bahan"
+      ? bahan?.hargaPokokPerSatuan ?? 0
+      : store.marginDashboard.find((item) => item.produkId === komponenId)
+          ?.hppRealPerPcs ?? 0;
+  const satuanDipakai =
+    tipe === "bahan" ? bahan?.satuan ?? "pcs" : komponen?.unit ?? "pcs";
+  const qtyEff = parseQty(qty) / (batchYield || 1);
 
   const handleSave = async () => {
     setError(null);
 
-    if (!bahanBakuId) {
+    if (parseQty(qty) <= 0) {
+      setError(
+        modeBatch ? "Qty per batch harus lebih dari nol." : "Qty per pcs harus lebih dari nol."
+      );
+      return;
+    }
+    if (tipe === "bahan" && !bahanBakuId) {
       setError("Pilih bahan baku terlebih dahulu.");
       return;
     }
-    if (parseQty(qty) <= 0) {
-      setError("Qty per pcs harus lebih dari nol.");
+    if (tipe === "produk" && !komponenId) {
+      setError("Pilih produk komponen terlebih dahulu.");
       return;
     }
 
     try {
       await saveResep.mutateAsync({
         produkId,
-        bahanBakuId,
-        qtyPerPcs: parseQty(qty),
+        tipe,
+        bahanBakuId: tipe === "bahan" ? bahanBakuId : null,
+        produkKomponenId: tipe === "produk" ? komponenId : null,
+        qty: parseQty(qty),
       });
-      toast.success(resep ? "Resep diperbarui" : "Bahan ditambahkan ke resep", {
-        description: `${store.bahanBaku.find((item) => item.id === bahanBakuId)?.name ?? "Bahan"} · ${qty} ${
-          bahan?.satuan ?? ""
-        } per pcs`,
+      toast.success(resep ? "Resep diperbarui" : "Baris ditambahkan ke resep", {
+        description: `${tipe === "bahan" ? bahan?.name ?? "Bahan" : komponen?.name ?? "Komponen"} · ${qty} ${satuanDipakai}${modeBatch ? " per batch" : " per pcs"}`,
       });
       onSaved();
     } catch (err) {
@@ -1104,33 +1274,72 @@ function ResepForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{resep ? "Ubah qty resep" : "Tambah bahan ke resep"}</DialogTitle>
+        <DialogTitle>{resep ? "Ubah qty resep" : "Tambah baris ke resep"}</DialogTitle>
         <DialogDescription>
-          Masukkan kebutuhan bahan untuk satu pcs produk.
+          {modeBatch
+            ? `Masukkan kebutuhan untuk 1 batch (hasil ${formatQty(batchYield)} pcs).`
+            : "Masukkan kebutuhan untuk satu pcs produk."}
         </DialogDescription>
       </DialogHeader>
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="resep-bahan">Bahan baku</Label>
+          <Label htmlFor="resep-tipe">Jenis baris</Label>
           <select
-            id="resep-bahan"
-            value={bahanBakuId}
-            onChange={(event) => setBahanBakuId(event.target.value)}
+            id="resep-tipe"
+            value={tipe}
+            onChange={(event) => setTipe(event.target.value as "bahan" | "produk")}
             disabled={Boolean(resep)}
             className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
           >
-            {store.bahanBaku.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} ({item.satuan})
-              </option>
-            ))}
+            <option value="bahan">Bahan baku</option>
+            <option value="produk">Produk komponen (sub-resep)</option>
           </select>
         </div>
 
+        {tipe === "bahan" ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="resep-bahan">Bahan baku</Label>
+            <select
+              id="resep-bahan"
+              value={bahanBakuId}
+              onChange={(event) => setBahanBakuId(event.target.value)}
+              disabled={Boolean(resep)}
+              className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
+            >
+              {store.bahanBaku.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.satuan})
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="resep-komponen">Produk komponen</Label>
+            <select
+              id="resep-komponen"
+              value={komponenId}
+              onChange={(event) => setKomponenId(event.target.value)}
+              disabled={Boolean(resep)}
+              className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
+            >
+              {komponenOptions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.unit})
+                </option>
+              ))}
+            </select>
+            <p className="text-[0.62rem] text-muted-foreground">
+              Stok produk komponen dipotong saat produksi. Harga komponen
+              memakai HPP Real-nya sendiri.
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="resep-qty">
-            Qty per pcs{bahan ? ` (${bahan.satuan})` : ""}
+            {modeBatch ? "Qty per batch" : "Qty per pcs"} ({satuanDipakai})
           </Label>
           <Input
             id="resep-qty"
@@ -1140,15 +1349,11 @@ function ResepForm({
             placeholder="0"
             autoFocus
           />
-          {bahan ? (
-            <p className="text-[0.68rem] text-muted-foreground">
-              Harga pokok {formatRupiah(bahan.hargaPokokPerSatuan)} / {bahan.satuan} ·{" "}
-              {formatRupiah(
-                Math.round(parseQty(qty) * bahan.hargaPokokPerSatuan)
-              )}{" "}
-              per pcs
-            </p>
-          ) : null}
+          <p className="text-[0.68rem] text-muted-foreground">
+            Harga pokok {formatRupiah(hargaSatuan)} / {satuanDipakai} ·{" "}
+            {formatRupiah(Math.round(qtyEff * hargaSatuan))} per pcs
+            {modeBatch ? ` (efektif ${formatQty(qtyEff)} / pcs)` : ""}
+          </p>
         </div>
 
         {error ? (

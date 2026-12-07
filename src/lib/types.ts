@@ -17,6 +17,8 @@ export type Product = {
   description: string;
   active: boolean;
   components: ProductComponent[];
+  resepMode: "pcs" | "batch";
+  batchYield: number | null;
 };
 
 export type CartLine = {
@@ -293,8 +295,10 @@ export type AuditLogItem = {
 export type ResepItem = {
   id: ID;
   produkId: ID;
-  bahanBakuId: ID;
-  qtyPerPcs: number;
+  tipe: "bahan" | "produk";
+  bahanBakuId: ID | null;
+  produkKomponenId: ID | null;
+  qty: number;
 };
 
 export type ProduksiHarian = {
@@ -336,6 +340,8 @@ export type HppProduk = {
   pembulatan: number;
   rbMode: string;
   rbNilai: number;
+  resepMode: string;
+  batchYield: number | null;
   rincian: HppRincian[];
 };
 

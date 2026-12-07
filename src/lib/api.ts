@@ -456,10 +456,21 @@ export const api = {
 
   async saveResepProduk(input: {
     produkId: string;
-    bahanBakuId: string;
-    qtyPerPcs: number;
+    tipe: "bahan" | "produk";
+    bahanBakuId?: string | null;
+    produkKomponenId?: string | null;
+    qty: number;
   }): Promise<{ store: StoreData }> {
     const result = await call("save_resep_produk", { p_input: input });
+    return { store: requireStore(result) };
+  },
+
+  async saveModeResepProduk(input: {
+    produkId: string;
+    mode: "pcs" | "batch";
+    batchYield: number | null;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("save_mode_resep_produk", { p_input: input });
     return { store: requireStore(result) };
   },
 
@@ -523,6 +534,8 @@ export const api = {
         pembulatan?: number;
         rbMode?: string;
         rbNilai?: number;
+        resepMode?: string;
+        batchYield?: number | null;
         rincian?: HppProduk["rincian"];
       } & RpcEnvelope
     >("hitung_hpp_produk", { p_produk_id: produkId });
@@ -540,6 +553,8 @@ export const api = {
       pembulatan: result.pembulatan ?? 500,
       rbMode: result.rbMode ?? "persen",
       rbNilai: result.rbNilai ?? 0,
+      resepMode: result.resepMode ?? "pcs",
+      batchYield: result.batchYield ?? null,
       rincian: result.rincian ?? [],
     };
   },

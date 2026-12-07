@@ -117,6 +117,10 @@ const specs: Record<string, RpcSpec> = {
     sql: "select public.save_resep_produk($1::jsonb) as result",
     params: (a) => [JSON.stringify(a.p_input ?? {})],
   },
+  save_mode_resep_produk: {
+    sql: "select public.save_mode_resep_produk($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
   save_produksi_harian: {
     sql: "select public.save_produksi_harian($1::jsonb) as result",
     params: (a) => [JSON.stringify(a.p_input ?? {})],

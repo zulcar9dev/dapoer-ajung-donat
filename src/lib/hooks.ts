@@ -136,6 +136,10 @@ export function useSaveResepProduk() {
   return useStoreMutation(api.saveResepProduk);
 }
 
+export function useSaveModeResepProduk() {
+  return useStoreMutation(api.saveModeResepProduk);
+}
+
 export function useDeleteResepProduk() {
   return useStoreMutation(api.deleteResepProduk);
 }

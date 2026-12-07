@@ -69,6 +69,8 @@ model Product {
   price       Int
   description String   @default("")
   active      Boolean  @default(true)
+  resepMode   String   @default("pcs") @map("resep_mode")
+  batchYield  Decimal? @map("batch_yield") @db.Decimal(12, 3)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -387,14 +389,15 @@ model PembelianBahanItem {
 }
 
 model ResepProduk {
-  id                 String   @id @default(uuid()) @db.Uuid
-  storeId            String   @map("store_id") @db.Uuid
-  produkId           String   @map("produk_id") @db.Uuid
-  bahanBakuId        String   @map("bahan_baku_id") @db.Uuid
-  qtyPerPcs          Decimal  @map("qty_per_pcs") @db.Decimal(10, 3)
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                String   @id @default(uuid()) @db.Uuid
+  storeId           String   @map("store_id") @db.Uuid
+  produkId          String   @map("produk_id") @db.Uuid
+  tipe              String   @default("bahan")
+  bahanBakuId       String?  @map("bahan_baku_id") @db.Uuid
+  produkKomponenId  String?  @map("produk_komponen_id") @db.Uuid
+  qty               Decimal  @db.Decimal(10, 3)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@unique([produkId, bahanBakuId], map: "resep_produk_produk_bahan_key")
   @@index([storeId], map: "resep_produk_store_idx")
   @@map("resep_produk")
 }
