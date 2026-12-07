@@ -2,13 +2,18 @@
 
 import { useMemo, useState } from "react";
 import {
+  ArrowsDownUp,
+  Calculator,
+  ChartLineUp,
   CircleNotch,
   CookingPot,
   Coins,
+  DownloadSimple,
   Flask,
   Grains,
   PencilSimple,
   Plus,
+  SlidersHorizontal,
   Trash,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -44,13 +49,24 @@ import {
   showApiError,
   useDeleteBahanBaku,
   useDeleteResepProduk,
+  useKoreksiStokBahan,
+  useSavePengaturanToko,
+  useSaveProdukBiaya,
   useSaveProduksiHarian,
   useSaveResepProduk,
   useStore,
+  useTerapkanHargaProduk,
   useUpsertBahanBaku,
 } from "@/lib/hooks";
 import { dayKey, formatDateLong, formatRupiah } from "@/lib/format";
-import type { BahanBaku, Product as Produk, ResepItem, StoreData } from "@/lib/types";
+import type {
+  BahanBaku,
+  MarginItem,
+  Product as Produk,
+  ProdukBiaya,
+  ResepItem,
+  StoreData,
+} from "@/lib/types";
 
 function parseQty(value: string) {
   const parsed = Number(value.trim().replace(",", "."));
@@ -114,10 +130,11 @@ export default function DapurPage() {
       />
 
       <Tabs defaultValue="bahan">
-        <TabsList className="w-full max-w-md">
+        <TabsList className="w-full max-w-xl">
           <TabsTrigger value="bahan">Bahan baku</TabsTrigger>
           <TabsTrigger value="resep">Resep &amp; HPP</TabsTrigger>
           <TabsTrigger value="produksi">Produksi</TabsTrigger>
+          <TabsTrigger value="harga">Harga &amp; Margin</TabsTrigger>
         </TabsList>
 
         <TabsContent value="bahan" className="mt-4">
@@ -128,6 +145,9 @@ export default function DapurPage() {
         </TabsContent>
         <TabsContent value="produksi" className="mt-4">
           <ProduksiTab store={data} />
+        </TabsContent>
+        <TabsContent value="harga" className="mt-4">
+          <HargaMarginTab store={data} />
         </TabsContent>
       </Tabs>
     </div>
@@ -142,6 +162,7 @@ function BahanBakuTab({ store }: { store: StoreData }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<BahanBaku | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BahanBaku | null>(null);
+  const [koreksiTarget, setKoreksiTarget] = useState<BahanBaku | null>(null);
   const deleteBahan = useDeleteBahanBaku();
 
   const totalNilai = store.bahanBaku.reduce(
@@ -259,9 +280,28 @@ function BahanBakuTab({ store }: { store: StoreData }) {
                     <p className="text-[0.62rem] text-muted-foreground">
                       {formatRupiah(item.hargaPokokPerSatuan)} / {satuanLabel(item.satuan)} · stok{" "}
                       {formatQty(item.stokTersedia)} {satuanLabel(item.satuan)}
+                      {item.isiKemasan > 1
+                        ? ` · 1 ${item.satuanBeli || "kemasan"} = ${formatQty(item.isiKemasan)} ${item.satuan}`
+                        : ""}
                     </p>
+                    {item.stokMinimum > 0 &&
+                    item.stokTersedia <= item.stokMinimum ? (
+                      <p className="text-[0.62rem] font-semibold text-brick">
+                        Di bawah stok minimum ({formatQty(item.stokMinimum)}{" "}
+                        {satuanLabel(item.satuan)})
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setKoreksiTarget(item)}
+                      aria-label={`Koreksi stok ${item.name}`}
+                    >
+                      <ArrowsDownUp size={14} />
+                    </Button>
                     <Button
                       type="button"
                       variant="ghost"
@@ -302,6 +342,24 @@ function BahanBakuTab({ store }: { store: StoreData }) {
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={Boolean(koreksiTarget)}
+        onOpenChange={(open) => {
+          if (!open) setKoreksiTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {koreksiTarget ? (
+            <KoreksiStokForm
+              bahan={koreksiTarget}
+              store={store}
+              onCancel={() => setKoreksiTarget(null)}
+              onSaved={() => setKoreksiTarget(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
@@ -331,11 +389,19 @@ function BahanForm({
 }) {
   const saveBahan = useUpsertBahanBaku();
   const [name, setName] = useState(bahan?.name ?? "");
+  const [kategori, setKategori] = useState(bahan?.kategori ?? "");
   const [satuan, setSatuan] = useState(bahan?.satuan ?? "kg");
-  const [harga, setHarga] = useState(bahan?.hargaPokokPerSatuan ?? 0);
-  const [stok, setStok] = useState(
-    bahan ? formatQty(bahan.stokTersedia) : "0"
+  const [satuanBeli, setSatuanBeli] = useState(bahan?.satuanBeli ?? "");
+  const [isiKemasan, setIsiKemasan] = useState(
+    bahan ? formatQty(bahan.isiKemasan) : "1"
   );
+  const [supplier, setSupplier] = useState(bahan?.supplier ?? "");
+  const [stokMinimum, setStokMinimum] = useState(
+    bahan ? formatQty(bahan.stokMinimum) : "0"
+  );
+  const [harga, setHarga] = useState(bahan?.hargaPokokPerSatuan ?? 0);
+  const [stok, setStok] = useState(bahan ? formatQty(bahan.stokTersedia) : "0");
+  const [aktif, setAktif] = useState(bahan?.aktif ?? true);
   const [error, setError] = useState<string | null>(null);
 
   const handleSave = async () => {
@@ -349,8 +415,12 @@ function BahanForm({
       setError("Harga pokok tidak boleh negatif.");
       return;
     }
-    if (parseQty(stok) < 0) {
-      setError("Stok tidak boleh negatif.");
+    if (!bahan && parseQty(stok) < 0) {
+      setError("Stok awal tidak boleh negatif.");
+      return;
+    }
+    if (parseQty(isiKemasan) <= 0) {
+      setError("Isi kemasan harus lebih dari nol.");
       return;
     }
 
@@ -360,7 +430,13 @@ function BahanForm({
         name: name.trim(),
         satuan: satuan.trim() || "pcs",
         hargaPokokPerSatuan: harga,
-        stokTersedia: parseQty(stok),
+        stokTersedia: bahan ? undefined : parseQty(stok),
+        kategori: kategori.trim(),
+        satuanBeli: satuanBeli.trim(),
+        isiKemasan: parseQty(isiKemasan),
+        supplier: supplier.trim(),
+        aktif,
+        stokMinimum: Math.max(parseQty(stokMinimum), 0),
       });
       toast.success(bahan ? "Bahan baku diperbarui" : "Bahan baku ditambahkan");
       onSaved();
@@ -374,12 +450,12 @@ function BahanForm({
       <DialogHeader>
         <DialogTitle>{bahan ? "Ubah bahan baku" : "Tambah bahan baku"}</DialogTitle>
         <DialogDescription>
-          Satuan dipakai untuk resep. Gunakan kg/liter/pcs agar konversi dari struk
-          berjalan otomatis.
+          Satuan dasar dipakai resep (kg/liter/pcs). Isi kemasan dipakai untuk
+          mengubah harga beli menjadi harga per satuan dasar.
         </DialogDescription>
       </DialogHeader>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto pr-1">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="bahan-name">Nama bahan</Label>
           <Input
@@ -393,7 +469,28 @@ function BahanForm({
 
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="bahan-satuan">Satuan</Label>
+            <Label htmlFor="bahan-kategori">Kategori</Label>
+            <Input
+              id="bahan-kategori"
+              value={kategori}
+              onChange={(event) => setKategori(event.target.value)}
+              placeholder="Contoh: Tepung"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="bahan-supplier">Supplier</Label>
+            <Input
+              id="bahan-supplier"
+              value={supplier}
+              onChange={(event) => setSupplier(event.target.value)}
+              placeholder="Opsional"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="bahan-satuan">Satuan dasar</Label>
             <Input
               id="bahan-satuan"
               value={satuan}
@@ -402,7 +499,57 @@ function BahanForm({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="bahan-stok">Stok tersedia</Label>
+            <Label htmlFor="bahan-satuan-beli">Satuan beli</Label>
+            <Input
+              id="bahan-satuan-beli"
+              value={satuanBeli}
+              onChange={(event) => setSatuanBeli(event.target.value)}
+              placeholder="pack / karung / kg"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="bahan-isi">Isi per kemasan</Label>
+            <Input
+              id="bahan-isi"
+              value={isiKemasan}
+              onChange={(event) => setIsiKemasan(event.target.value)}
+              inputMode="decimal"
+              placeholder="1"
+            />
+            <p className="text-[0.62rem] text-muted-foreground">
+              1 {satuanBeli.trim() || "kemasan"} = {formatQty(parseQty(isiKemasan))}{" "}
+              {satuan.trim() || "satuan"}
+            </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="bahan-minimum">Stok minimum</Label>
+            <Input
+              id="bahan-minimum"
+              value={stokMinimum}
+              onChange={(event) => setStokMinimum(event.target.value)}
+              inputMode="decimal"
+              placeholder="0"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="bahan-harga">Harga pokok per satuan dasar</Label>
+          <CurrencyInput id="bahan-harga" value={harga} onValueChange={setHarga} />
+        </div>
+
+        {bahan ? (
+          <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.68rem] text-muted-foreground">
+            Stok sekarang {formatQty(bahan.stokTersedia)} {bahan.satuan}. Stok
+            tidak diubah dari form ini; gunakan tombol koreksi stok agar setiap
+            perubahan tercatat.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="bahan-stok">Stok awal</Label>
             <Input
               id="bahan-stok"
               value={stok}
@@ -411,12 +558,17 @@ function BahanForm({
               placeholder="0"
             />
           </div>
-        </div>
+        )}
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="bahan-harga">Harga pokok per satuan</Label>
-          <CurrencyInput id="bahan-harga" value={harga} onValueChange={setHarga} />
-        </div>
+        <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <input
+            type="checkbox"
+            checked={aktif}
+            onChange={(event) => setAktif(event.target.checked)}
+            className="size-4"
+          />
+          Bahan aktif dipakai di resep
+        </label>
 
         {error ? (
           <p className="rounded-lg bg-brick-soft px-3 py-2 text-xs font-semibold text-brick">
@@ -434,6 +586,165 @@ function BahanForm({
             <CircleNotch size={16} className="animate-spin" />
           ) : null}
           Simpan
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function KoreksiStokForm({
+  bahan,
+  store,
+  onCancel,
+  onSaved,
+}: {
+  bahan: BahanBaku;
+  store: StoreData;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const koreksi = useKoreksiStokBahan();
+  const [stokBaru, setStokBaru] = useState(formatQty(bahan.stokTersedia));
+  const [alasan, setAlasan] = useState("Stok opname");
+  const [error, setError] = useState<string | null>(null);
+
+  const nilaiBaru = parseQty(stokBaru);
+  const delta = nilaiBaru - bahan.stokTersedia;
+  const riwayat = store.stokMutasi
+    .filter((item) => item.bahanBakuId === bahan.id)
+    .slice(0, 5);
+
+  const handleSave = async () => {
+    setError(null);
+
+    if (nilaiBaru < 0) {
+      setError("Stok baru tidak boleh negatif.");
+      return;
+    }
+    if (alasan.trim().length < 3) {
+      setError("Alasan koreksi wajib diisi.");
+      return;
+    }
+
+    try {
+      await koreksi.mutateAsync({
+        bahanBakuId: bahan.id,
+        stokBaru: nilaiBaru,
+        alasan: alasan.trim(),
+      });
+      toast.success("Stok dikoreksi", {
+        description: `${bahan.name}: ${formatQty(bahan.stokTersedia)} → ${formatQty(
+          nilaiBaru
+        )} ${bahan.satuan}`,
+      });
+      onSaved();
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Koreksi stok {bahan.name}</DialogTitle>
+        <DialogDescription>
+          Setiap koreksi dicatat di buku mutasi beserta alasan dan waktunya.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-lg bg-cream-muted/60 px-3 py-2">
+            <p className="text-[0.62rem] font-bold tracking-wide text-muted-foreground uppercase">
+              Stok sekarang
+            </p>
+            <p className="money text-sm font-extrabold text-foreground">
+              {formatQty(bahan.stokTersedia)} {bahan.satuan}
+            </p>
+          </div>
+          <div className="rounded-lg bg-brand-soft px-3 py-2">
+            <p className="text-[0.62rem] font-bold tracking-wide text-brand-deep uppercase">
+              Selisih
+            </p>
+            <p className="money text-sm font-extrabold text-brand-deep">
+              {delta > 0 ? "+" : ""}
+              {formatQty(delta)} {bahan.satuan}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="koreksi-stok">Stok baru ({bahan.satuan})</Label>
+          <Input
+            id="koreksi-stok"
+            value={stokBaru}
+            onChange={(event) => setStokBaru(event.target.value)}
+            inputMode="decimal"
+            autoFocus
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="koreksi-alasan">Alasan</Label>
+          <Input
+            id="koreksi-alasan"
+            value={alasan}
+            onChange={(event) => setAlasan(event.target.value)}
+            placeholder="Contoh: Stok opname"
+          />
+        </div>
+
+        {riwayat.length > 0 ? (
+          <div className="rounded-lg border border-border/60">
+            <p className="border-b border-border/60 px-3 py-2 text-[0.62rem] font-bold tracking-wide text-muted-foreground uppercase">
+              Mutasi terakhir
+            </p>
+            <div className="divide-y divide-border/60">
+              {riwayat.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 px-3 py-1.5 text-[0.68rem]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-foreground">
+                      {item.alasan || item.sumber}
+                    </p>
+                    <p className="text-[0.6rem] text-muted-foreground">
+                      {formatDateLong(item.tanggal)} · {item.sumber}
+                    </p>
+                  </div>
+                  <p
+                    className={
+                      item.delta >= 0
+                        ? "money shrink-0 font-bold text-brand-deep"
+                        : "money shrink-0 font-bold text-brick"
+                    }
+                  >
+                    {item.delta > 0 ? "+" : ""}
+                    {formatQty(item.delta)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {error ? (
+          <p className="rounded-lg bg-brick-soft px-3 py-2 text-xs font-semibold text-brick">
+            {error}
+          </p>
+        ) : null}
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={koreksi.isPending}>
+          Batal
+        </Button>
+        <Button type="button" onClick={() => void handleSave()} disabled={koreksi.isPending}>
+          {koreksi.isPending ? (
+            <CircleNotch size={16} className="animate-spin" />
+          ) : null}
+          Simpan koreksi
         </Button>
       </DialogFooter>
     </>
@@ -473,10 +784,17 @@ function ResepTab({ store }: { store: StoreData }) {
     })
     .sort((a, b) => (a.bahan?.name ?? "").localeCompare(b.bahan?.name ?? ""));
 
-  const hppPerPcs = rincian.reduce((sum, item) => sum + item.subtotal, 0);
+  const hppBahan = rincian.reduce((sum, item) => sum + item.subtotal, 0);
+  const marginItem = store.marginDashboard.find((item) => item.produkId === produkId);
+  const hppDasar = marginItem?.hppDasarPerPcs ?? hppBahan;
+  const rbCost = marginItem?.rbCostPerPcs ?? 0;
+  const hppReal = marginItem?.hppRealPerPcs ?? hppDasar;
+  const biayaTambahan = Math.max(hppDasar - hppBahan, 0);
   const hargaJual = produk?.price ?? 0;
-  const margin = hargaJual - hppPerPcs;
-  const marginPersen = hargaJual > 0 ? Math.round((margin / hargaJual) * 100) : 0;
+  const margin = hargaJual - hppReal;
+  const marginPersen =
+    marginItem?.marginPersen ??
+    (hargaJual > 0 ? Math.round((margin / hargaJual) * 100) : 0);
 
   const openNew = () => {
     setEditing(null);
@@ -537,8 +855,9 @@ function ResepTab({ store }: { store: StoreData }) {
       <div className="grid gap-2.5 sm:grid-cols-3">
         <StatCard
           icon={<Coins size={18} weight="duotone" />}
-          label="HPP per pcs"
-          value={formatRupiah(hppPerPcs)}
+          label="HPP Real per pcs"
+          value={formatRupiah(hppReal)}
+          hint={`Dasar ${formatRupiah(hppDasar)} + RB ${formatRupiah(rbCost)}`}
         />
         <StatCard
           icon={<CookingPot size={18} weight="duotone" />}
@@ -549,7 +868,11 @@ function ResepTab({ store }: { store: StoreData }) {
           icon={<Grains size={18} weight="duotone" />}
           label="Margin per pcs"
           value={formatRupiah(margin)}
-          hint={hargaJual > 0 ? `${marginPersen}% dari harga jual` : "Harga jual belum diisi"}
+          hint={
+            hargaJual > 0
+              ? `${marginPersen.toLocaleString("id-ID")}% dari harga jual`
+              : "Harga jual belum diisi"
+          }
           tone={margin < 0 ? "brick" : undefined}
         />
       </div>
@@ -641,16 +964,42 @@ function ResepTab({ store }: { store: StoreData }) {
               </div>
             ))}
             <div className="flex items-center justify-between gap-3 bg-cream-muted/40 px-4 py-3">
-              <p className="text-xs font-bold text-foreground">Total HPP per pcs</p>
+              <p className="text-xs font-bold text-foreground">Total HPP bahan</p>
+              <p className="money text-sm font-extrabold text-foreground">
+                {formatRupiah(hppBahan)}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-4 py-2">
+              <p className="text-[0.68rem] text-muted-foreground">
+                Biaya langsung + kemasan
+              </p>
+              <p className="money text-xs font-bold text-foreground">
+                {formatRupiah(biayaTambahan)}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-4 py-2">
+              <p className="text-[0.68rem] text-muted-foreground">HPP Dasar</p>
+              <p className="money text-xs font-bold text-foreground">
+                {formatRupiah(hppDasar)}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-4 py-2">
+              <p className="text-[0.68rem] text-muted-foreground">RB Cost</p>
+              <p className="money text-xs font-bold text-foreground">
+                {formatRupiah(rbCost)}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-3 bg-brand-soft/50 px-4 py-3">
+              <p className="text-xs font-bold text-brand-deep">HPP Real per pcs</p>
               <p className="money text-sm font-extrabold text-brand-deep">
-                {formatRupiah(hppPerPcs)}
+                {formatRupiah(hppReal)}
               </p>
             </div>
           </div>
         )}
       </section>
 
-      {hppPerPcs === 0 && rows.length > 0 ? (
+      {hppReal === 0 && rows.length > 0 ? (
         <div className="flex items-start gap-2 rounded-xl border border-gold/40 bg-gold-soft px-3.5 py-2.5 text-xs text-[#7c5a12]">
           <WarningCircle size={15} className="mt-0.5 shrink-0" weight="bold" />
           <p>
@@ -877,9 +1226,9 @@ function ProduksiTab({ store }: { store: StoreData }) {
       });
 
       toast.success("Produksi dicatat", {
-        description: `${hasil} pcs · HPP ${formatRupiah(result.totalHpp)} (${formatRupiah(
-          result.hppPerPcs
-        )} / pcs)`,
+        description: `${hasil} pcs · HPP Real ${formatRupiah(
+          result.hppRealPerPcs || result.hppPerPcs
+        )} / pcs · total ${formatRupiah(result.totalHpp)}`,
       });
 
       for (const warning of result.warnings.slice(0, 3)) {
@@ -1031,7 +1380,7 @@ function ProduksiTab({ store }: { store: StoreData }) {
                     </p>
                     <p className="text-[0.62rem] text-muted-foreground">
                       {formatDateLong(item.tanggal)} · {item.jumlahHasil} pcs ·{" "}
-                      {formatRupiah(item.hppPerPcs)} / pcs
+                      {formatRupiah(item.hppRealPerPcs || item.hppPerPcs)} / pcs
                       {item.catatan ? ` · ${item.catatan}` : ""}
                     </p>
                   </div>
@@ -1045,6 +1394,688 @@ function ProduksiTab({ store }: { store: StoreData }) {
         )}
       </section>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Tab 4: Harga & Margin                                               */
+/* ------------------------------------------------------------------ */
+
+function HargaMarginTab({ store }: { store: StoreData }) {
+  const savePengaturan = useSavePengaturanToko();
+  const [targetMargin, setTargetMargin] = useState(
+    formatQty(store.pengaturan.targetMarginPersen)
+  );
+  const [rbMode, setRbMode] = useState<"persen" | "nominal">(
+    store.pengaturan.rbMode
+  );
+  const [rbNilai, setRbNilai] = useState(formatQty(store.pengaturan.rbNilai));
+  const [pembulatan, setPembulatan] = useState(String(store.pengaturan.pembulatan));
+  const [error, setError] = useState<string | null>(null);
+  const [biayaTarget, setBiayaTarget] = useState<MarginItem | null>(null);
+  const [hargaTarget, setHargaTarget] = useState<MarginItem | null>(null);
+
+  const aktif = store.marginDashboard.filter((item) => item.aktif);
+  const diBawahTarget = aktif.filter((item) => item.diBawahTarget);
+  const marginValid = aktif.filter((item) => item.marginPersen !== null);
+  const rataMargin =
+    marginValid.length > 0
+      ? Math.round(
+          (marginValid.reduce((sum, item) => sum + (item.marginPersen ?? 0), 0) /
+            marginValid.length) *
+            10
+        ) / 10
+      : 0;
+
+  const produkById = useMemo(() => {
+    const map = new Map<string, Produk>();
+    for (const item of store.products) map.set(item.id, item);
+    return map;
+  }, [store.products]);
+
+  const handleSaveSettings = async () => {
+    setError(null);
+
+    const margin = parseQty(targetMargin);
+    const nilaiRb = parseQty(rbNilai);
+    const langkah = Math.floor(parseQty(pembulatan));
+
+    if (margin < 0 || margin >= 100) {
+      setError("Target margin harus antara 0 dan 99 persen.");
+      return;
+    }
+    if (nilaiRb < 0) {
+      setError("Nilai RB tidak boleh negatif.");
+      return;
+    }
+    if (langkah < 1) {
+      setError("Pembulatan minimal Rp 1.");
+      return;
+    }
+
+    try {
+      await savePengaturan.mutateAsync({
+        targetMarginPersen: margin,
+        rbMode,
+        rbNilai: nilaiRb,
+        pembulatan: langkah,
+      });
+      toast.success("Pengaturan harga disimpan");
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const escapeCsv = (value: string | number) => {
+      const text = String(value);
+      return /[",;\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+
+    const header = [
+      "Produk",
+      "Tipe",
+      "Aktif",
+      "Harga Jual (Rp)",
+      "HPP Dasar (Rp)",
+      "RB Cost (Rp)",
+      "HPP Real (Rp)",
+      "Margin (%)",
+      "Di Bawah Target",
+      "Rekomendasi Harga (Rp)",
+    ];
+
+    const rows = store.marginDashboard.map((item) => [
+      item.nama,
+      item.tipe === "package" ? "Paket" : "Satuan",
+      item.aktif ? "Ya" : "Tidak",
+      item.hargaJual,
+      item.hppDasarPerPcs,
+      item.rbCostPerPcs,
+      item.hppRealPerPcs,
+      item.marginPersen === null ? "" : item.marginPersen,
+      item.diBawahTarget ? "Ya" : "Tidak",
+      item.rekomendasiHarga,
+    ]);
+
+    const csv = `\uFEFF${[header, ...rows]
+      .map((row) => row.map(escapeCsv).join(";"))
+      .join("\n")}`;
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `hpp-margin-${dayKey(new Date())}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success("CSV diunduh", {
+      description: `${rows.length} produk diekspor.`,
+    });
+  };
+
+  const contohDasar = 6500;
+  const contohRb =
+    rbMode === "nominal" ? parseQty(rbNilai) : Math.round((contohDasar * parseQty(rbNilai)) / 100);
+  const contohReal = contohDasar + contohRb;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-2.5 sm:grid-cols-3">
+        <StatCard
+          icon={<Calculator size={18} weight="duotone" />}
+          label="Produk aktif"
+          value={`${aktif.length} produk`}
+          hint={`${store.marginDashboard.length - aktif.length} nonaktif`}
+        />
+        <StatCard
+          icon={<WarningCircle size={18} weight="duotone" />}
+          label="Di bawah target"
+          value={`${diBawahTarget.length} produk`}
+          hint={`Target margin ${formatQty(parseQty(targetMargin))}%`}
+          tone={diBawahTarget.length > 0 ? "brick" : undefined}
+        />
+        <StatCard
+          icon={<ChartLineUp size={18} weight="duotone" />}
+          label="Rata-rata margin"
+          value={`${rataMargin.toLocaleString("id-ID")}%`}
+          hint={marginValid.length > 0 ? `${marginValid.length} produk terhitung` : "Belum ada harga jual"}
+        />
+      </div>
+
+      <section className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+        <div className="flex items-center gap-2">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-brand-soft text-brand-deep">
+            <SlidersHorizontal size={16} weight="duotone" />
+          </span>
+          <div>
+            <h2 className="text-sm font-extrabold text-foreground">Pengaturan default</h2>
+            <p className="text-[0.68rem] text-muted-foreground">
+              Berlaku untuk semua produk, kecuali produk yang punya override RB sendiri.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="setting-margin">Target margin (%)</Label>
+            <Input
+              id="setting-margin"
+              value={targetMargin}
+              onChange={(event) => setTargetMargin(event.target.value)}
+              inputMode="decimal"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="setting-rb-mode">Mode RB</Label>
+            <select
+              id="setting-rb-mode"
+              value={rbMode}
+              onChange={(event) => setRbMode(event.target.value as "persen" | "nominal")}
+              className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+            >
+              <option value="persen">Persen dari HPP Dasar</option>
+              <option value="nominal">Nominal tetap (Rp)</option>
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="setting-rb-nilai">
+              Nilai RB {rbMode === "persen" ? "(%)" : "(Rp)"}
+            </Label>
+            {rbMode === "nominal" ? (
+              <CurrencyInput
+                id="setting-rb-nilai"
+                value={Math.round(parseQty(rbNilai))}
+                onValueChange={(value) => setRbNilai(String(value))}
+              />
+            ) : (
+              <Input
+                id="setting-rb-nilai"
+                value={rbNilai}
+                onChange={(event) => setRbNilai(event.target.value)}
+                inputMode="decimal"
+              />
+            )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="setting-pembulatan">Pembulatan harga</Label>
+            <select
+              id="setting-pembulatan"
+              value={pembulatan}
+              onChange={(event) => setPembulatan(event.target.value)}
+              className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+            >
+              {[1, 50, 100, 500, 1000, 5000].map((value) => (
+                <option key={value} value={value}>
+                  Rp {value.toLocaleString("id-ID")}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-col gap-2 rounded-xl bg-cream-muted/50 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[0.68rem] text-muted-foreground">
+            Contoh: HPP Dasar {formatRupiah(contohDasar)} + RB{" "}
+            {formatRupiah(contohRb)} = <b className="text-foreground">HPP Real {formatRupiah(contohReal)}</b>.
+            Harga rekomendasi mengikuti target margin dan pembulatan.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void handleSaveSettings()}
+            disabled={savePengaturan.isPending}
+          >
+            {savePengaturan.isPending ? (
+              <CircleNotch size={16} className="animate-spin" />
+            ) : null}
+            Simpan pengaturan
+          </Button>
+        </div>
+
+        {error ? (
+          <p className="mt-3 rounded-lg bg-brick-soft px-3 py-2 text-xs font-semibold text-brick">
+            {error}
+          </p>
+        ) : null}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card shadow-soft">
+        <header className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-foreground">HPP &amp; margin per produk</h2>
+            <p className="text-[0.68rem] text-muted-foreground">
+              Harga jual tidak berubah otomatis. Terapkan rekomendasi hanya lewat tombol.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Badge variant="outline" className="h-5 px-2 text-[0.6rem]">
+              {formatQty(parseQty(targetMargin))}% target
+            </Badge>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={store.marginDashboard.length === 0}
+            >
+              <DownloadSimple size={14} />
+              Ekspor CSV
+            </Button>
+          </div>
+        </header>
+
+        {store.marginDashboard.length === 0 ? (
+          <EmptyState
+            icon={ChartLineUp}
+            title="Belum ada produk"
+            description="Tambahkan produk dan resep terlebih dahulu agar HPP dan margin bisa dihitung."
+          />
+        ) : (
+          <div className="divide-y divide-border/60">
+            {store.marginDashboard.map((item) => (
+              <div key={item.produkId} className="px-4 py-3">
+                <div className="flex flex-wrap items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate text-xs font-bold text-foreground">{item.nama}</p>
+                      <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                        {item.tipe === "package" ? "Paket" : "Satuan"}
+                      </Badge>
+                      {!item.aktif ? (
+                        <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                          nonaktif
+                        </Badge>
+                      ) : null}
+                      {item.aktif && item.diBawahTarget ? (
+                        <Badge variant="destructive" className="h-4 px-1.5 text-[0.6rem]">
+                          di bawah target
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 text-[0.62rem] text-muted-foreground">
+                      HPP Dasar {formatRupiah(item.hppDasarPerPcs)} + RB{" "}
+                      {formatRupiah(item.rbCostPerPcs)} = HPP Real{" "}
+                      <b className="text-foreground">{formatRupiah(item.hppRealPerPcs)}</b>
+                      {" · "}harga jual {formatRupiah(item.hargaJual)}
+                    </p>
+                    <p className="text-[0.62rem] text-muted-foreground">
+                      Rekomendasi harga:{" "}
+                      <b className="text-brand-deep">{formatRupiah(item.rekomendasiHarga)}</b>
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <p
+                      className={
+                        item.diBawahTarget
+                          ? "money text-base font-extrabold text-brick"
+                          : "money text-base font-extrabold text-brand-deep"
+                      }
+                    >
+                      {item.marginPersen === null
+                        ? "—"
+                        : `${item.marginPersen.toLocaleString("id-ID")}%`}
+                    </p>
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setBiayaTarget(item)}
+                      >
+                        Atur biaya
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setHargaTarget(item)}
+                        disabled={item.rekomendasiHarga <= 0}
+                      >
+                        Terapkan harga
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card shadow-soft">
+        <header className="border-b border-border/60 px-4 py-3">
+          <h2 className="text-sm font-extrabold text-foreground">Riwayat perubahan harga</h2>
+          <p className="text-[0.68rem] text-muted-foreground">
+            Setiap penerapan harga rekomendasi disimpan agar bisa ditelusuri.
+          </p>
+        </header>
+
+        {store.hargaRiwayat.length === 0 ? (
+          <EmptyState
+            icon={ChartLineUp}
+            title="Belum ada perubahan harga"
+            description="Riwayat akan muncul setelah Anda menerapkan harga rekomendasi."
+          />
+        ) : (
+          <div className="divide-y divide-border/60">
+            {store.hargaRiwayat.slice(0, 8).map((item) => (
+              <div key={item.id} className="flex items-center gap-3 px-4 py-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gold-soft text-[#7c5a12]">
+                  <ChartLineUp size={17} weight="duotone" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-bold text-foreground">
+                    {produkById.get(item.produkId)?.name ?? "Produk"}
+                  </p>
+                  <p className="text-[0.62rem] text-muted-foreground">
+                    {formatDateLong(item.createdAt)} · {item.sumber} · HPP Real{" "}
+                    {formatRupiah(item.hppReal)}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="money text-xs font-bold text-foreground">
+                    {formatRupiah(item.hargaBaru)}
+                  </p>
+                  <p className="text-[0.6rem] text-muted-foreground line-through">
+                    {formatRupiah(item.hargaLama)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <Dialog
+        open={Boolean(biayaTarget)}
+        onOpenChange={(open) => {
+          if (!open) setBiayaTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {biayaTarget ? (
+            <ProdukBiayaForm
+              item={biayaTarget}
+              biaya={store.produkBiaya.find((row) => row.produkId === biayaTarget.produkId) ?? null}
+              onCancel={() => setBiayaTarget(null)}
+              onSaved={() => setBiayaTarget(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(hargaTarget)}
+        onOpenChange={(open) => {
+          if (!open) setHargaTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {hargaTarget ? (
+            <TerapkanHargaForm
+              item={hargaTarget}
+              onCancel={() => setHargaTarget(null)}
+              onSaved={() => setHargaTarget(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function ProdukBiayaForm({
+  item,
+  biaya,
+  onCancel,
+  onSaved,
+}: {
+  item: MarginItem;
+  biaya: ProdukBiaya | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const saveBiaya = useSaveProdukBiaya();
+  const [langsung, setLangsung] = useState(biaya?.biayaLangsungPerPcs ?? 0);
+  const [kemasan, setKemasan] = useState(biaya?.biayaKemasanPerPcs ?? 0);
+  const [rbMode, setRbMode] = useState<"default" | "persen" | "nominal">(
+    biaya?.rbMode ?? "default"
+  );
+  const [rbNilai, setRbNilai] = useState(
+    biaya?.rbNilai !== null && biaya?.rbNilai !== undefined
+      ? formatQty(biaya.rbNilai)
+      : ""
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSave = async () => {
+    setError(null);
+
+    if (langsung < 0 || kemasan < 0) {
+      setError("Biaya tidak boleh negatif.");
+      return;
+    }
+    if (rbMode !== "default" && parseQty(rbNilai) < 0) {
+      setError("Nilai RB tidak boleh negatif.");
+      return;
+    }
+
+    try {
+      await saveBiaya.mutateAsync({
+        produkId: item.produkId,
+        biayaLangsungPerPcs: langsung,
+        biayaKemasanPerPcs: kemasan,
+        rbMode,
+        rbNilai: rbMode === "default" ? null : parseQty(rbNilai),
+      });
+      toast.success("Biaya produk disimpan", {
+        description: `${item.nama} · langsung ${formatRupiah(
+          langsung
+        )} + kemasan ${formatRupiah(kemasan)}`,
+      });
+      onSaved();
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Biaya {item.nama}</DialogTitle>
+        <DialogDescription>
+          Biaya langsung dan kemasan dihitung per pcs. RB bisa mengikuti
+          pengaturan toko atau dioverride di sini.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="biaya-langsung">Biaya langsung / pcs</Label>
+            <CurrencyInput
+              id="biaya-langsung"
+              value={langsung}
+              onValueChange={setLangsung}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="biaya-kemasan">Biaya kemasan / pcs</Label>
+            <CurrencyInput
+              id="biaya-kemasan"
+              value={kemasan}
+              onValueChange={setKemasan}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="biaya-rb-mode">RB Cost produk ini</Label>
+          <select
+            id="biaya-rb-mode"
+            value={rbMode}
+            onChange={(event) =>
+              setRbMode(event.target.value as "default" | "persen" | "nominal")
+            }
+            className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+            disabled={item.tipe === "package"}
+          >
+            <option value="default">Ikut pengaturan toko</option>
+            <option value="persen">Persen dari HPP Dasar</option>
+            <option value="nominal">Nominal tetap (Rp)</option>
+          </select>
+          {item.tipe === "package" ? (
+            <p className="text-[0.62rem] text-muted-foreground">
+              Produk paket tidak memakai RB tambahan; RB sudah ada di HPP Real
+              tiap isi paket.
+            </p>
+          ) : null}
+        </div>
+
+        {rbMode !== "default" && item.tipe !== "package" ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="biaya-rb-nilai">
+              Nilai RB {rbMode === "persen" ? "(%)" : "(Rp)"}
+            </Label>
+            {rbMode === "nominal" ? (
+              <CurrencyInput
+                id="biaya-rb-nilai"
+                value={Math.round(parseQty(rbNilai))}
+                onValueChange={(value) => setRbNilai(String(value))}
+              />
+            ) : (
+              <Input
+                id="biaya-rb-nilai"
+                value={rbNilai}
+                onChange={(event) => setRbNilai(event.target.value)}
+                inputMode="decimal"
+                placeholder="Contoh: 35"
+              />
+            )}
+          </div>
+        ) : null}
+
+        <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.68rem] text-muted-foreground">
+          HPP Dasar sekarang {formatRupiah(item.hppDasarPerPcs)} · RB{" "}
+          {formatRupiah(item.rbCostPerPcs)} · HPP Real{" "}
+          <b className="text-foreground">{formatRupiah(item.hppRealPerPcs)}</b>
+        </div>
+
+        {error ? (
+          <p className="rounded-lg bg-brick-soft px-3 py-2 text-xs font-semibold text-brick">
+            {error}
+          </p>
+        ) : null}
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={saveBiaya.isPending}>
+          Batal
+        </Button>
+        <Button type="button" onClick={() => void handleSave()} disabled={saveBiaya.isPending}>
+          {saveBiaya.isPending ? (
+            <CircleNotch size={16} className="animate-spin" />
+          ) : null}
+          Simpan biaya
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function TerapkanHargaForm({
+  item,
+  onCancel,
+  onSaved,
+}: {
+  item: MarginItem;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const terapkan = useTerapkanHargaProduk();
+  const marginBaru =
+    item.rekomendasiHarga > 0
+      ? Math.round(
+          ((item.rekomendasiHarga - item.hppRealPerPcs) * 100 * 10) /
+            item.rekomendasiHarga
+        ) / 10
+      : 0;
+
+  const handleApply = async () => {
+    try {
+      await terapkan.mutateAsync({
+        produkId: item.produkId,
+        harga: item.rekomendasiHarga,
+        sumber: "rekomendasi",
+      });
+      toast.success("Harga diterapkan", {
+        description: `${item.nama}: ${formatRupiah(item.hargaJual)} → ${formatRupiah(
+          item.rekomendasiHarga
+        )}`,
+      });
+      onSaved();
+    } catch (err) {
+      showApiError(err);
+    }
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Terapkan harga {item.nama}</DialogTitle>
+        <DialogDescription>
+          Harga jual berubah hanya setelah Anda menekan tombol di bawah. Riwayat
+          perubahan akan disimpan.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-lg bg-cream-muted/60 px-3 py-2">
+            <p className="text-[0.62rem] font-bold tracking-wide text-muted-foreground uppercase">
+              Harga sekarang
+            </p>
+            <p className="money text-sm font-extrabold text-foreground">
+              {formatRupiah(item.hargaJual)}
+            </p>
+            <p className="text-[0.62rem] text-muted-foreground">
+              Margin {item.marginPersen === null ? "—" : `${item.marginPersen}%`}
+            </p>
+          </div>
+          <div className="rounded-lg bg-brand-soft px-3 py-2">
+            <p className="text-[0.62rem] font-bold tracking-wide text-brand-deep uppercase">
+              Rekomendasi
+            </p>
+            <p className="money text-sm font-extrabold text-brand-deep">
+              {formatRupiah(item.rekomendasiHarga)}
+            </p>
+            <p className="text-[0.62rem] text-brand-deep/80">
+              Margin {marginBaru.toLocaleString("id-ID")}%
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border/60 px-3 py-2 text-[0.68rem] text-muted-foreground">
+          HPP Dasar {formatRupiah(item.hppDasarPerPcs)} + RB{" "}
+          {formatRupiah(item.rbCostPerPcs)} = HPP Real{" "}
+          <b className="text-foreground">{formatRupiah(item.hppRealPerPcs)}</b>.
+          Selisih harga {formatRupiah(item.rekomendasiHarga - item.hargaJual)}.
+        </div>
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={terapkan.isPending}>
+          Batal
+        </Button>
+        <Button type="button" onClick={() => void handleApply()} disabled={terapkan.isPending}>
+          {terapkan.isPending ? (
+            <CircleNotch size={16} className="animate-spin" />
+          ) : null}
+          Terapkan {formatRupiah(item.rekomendasiHarga)}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 

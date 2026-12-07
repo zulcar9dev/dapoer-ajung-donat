@@ -10,6 +10,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   ProductInput,
+  RekomendasiHarga,
   Sale,
   SaleInput,
   Session,
@@ -394,7 +395,13 @@ export const api = {
     name: string;
     satuan: string;
     hargaPokokPerSatuan: number;
-    stokTersedia: number;
+    stokTersedia?: number;
+    kategori?: string;
+    satuanBeli?: string;
+    isiKemasan?: number;
+    supplier?: string;
+    aktif?: boolean;
+    stokMinimum?: number;
   }): Promise<{ store: StoreData }> {
     const result = await call("upsert_bahan_baku", { p_input: input });
     return { store: requireStore(result) };
@@ -404,10 +411,14 @@ export const api = {
     tanggal: string;
     catatan?: string;
     fileStrukUrl?: string;
+    supplier?: string;
+    sumber?: "manual" | "telegram" | "stok_awal";
     items: Array<{
       namaBahan: string;
       qty: number;
       satuan: string;
+      satuanDasar?: string;
+      isiKemasan?: number;
       hargaSatuan: number;
       subtotal: number;
     }>;
@@ -469,12 +480,18 @@ export const api = {
   }): Promise<{
     store: StoreData;
     hppPerPcs: number;
+    hppDasarPerPcs: number;
+    rbCostPerPcs: number;
+    hppRealPerPcs: number;
     totalHpp: number;
     warnings: DapurWarning[];
   }> {
     const result = await call<
       {
         hppPerPcs?: number;
+        hppDasarPerPcs?: number;
+        rbCostPerPcs?: number;
+        hppRealPerPcs?: number;
         totalHpp?: number;
         warnings?: DapurWarning[];
       } & RpcEnvelope
@@ -482,6 +499,9 @@ export const api = {
     return {
       store: requireStore(result),
       hppPerPcs: result.hppPerPcs ?? 0,
+      hppDasarPerPcs: result.hppDasarPerPcs ?? 0,
+      rbCostPerPcs: result.rbCostPerPcs ?? 0,
+      hppRealPerPcs: result.hppRealPerPcs ?? 0,
       totalHpp: result.totalHpp ?? 0,
       warnings: result.warnings ?? [],
     };
@@ -489,12 +509,115 @@ export const api = {
 
   async hitungHppProduk(produkId: string): Promise<HppProduk> {
     const result = await call<
-      { hppPerPcs?: number; rincian?: HppProduk["rincian"] } & RpcEnvelope
+      {
+        hppPerPcs?: number;
+        hppDasarPerPcs?: number;
+        rbCostPerPcs?: number;
+        hppRealPerPcs?: number;
+        biayaLangsungPerPcs?: number;
+        biayaKemasanPerPcs?: number;
+        hargaJual?: number;
+        marginPersen?: number | null;
+        targetMarginPersen?: number;
+        pembulatan?: number;
+        rbMode?: string;
+        rbNilai?: number;
+        rincian?: HppProduk["rincian"];
+      } & RpcEnvelope
     >("hitung_hpp_produk", { p_produk_id: produkId });
     return {
       produkId,
       hppPerPcs: result.hppPerPcs ?? 0,
+      hppDasarPerPcs: result.hppDasarPerPcs ?? 0,
+      rbCostPerPcs: result.rbCostPerPcs ?? 0,
+      hppRealPerPcs: result.hppRealPerPcs ?? 0,
+      biayaLangsungPerPcs: result.biayaLangsungPerPcs ?? 0,
+      biayaKemasanPerPcs: result.biayaKemasanPerPcs ?? 0,
+      hargaJual: result.hargaJual ?? 0,
+      marginPersen: result.marginPersen ?? null,
+      targetMarginPersen: result.targetMarginPersen ?? 30,
+      pembulatan: result.pembulatan ?? 500,
+      rbMode: result.rbMode ?? "persen",
+      rbNilai: result.rbNilai ?? 0,
       rincian: result.rincian ?? [],
+    };
+  },
+
+  async savePengaturanToko(input: {
+    targetMarginPersen: number;
+    rbMode: "persen" | "nominal";
+    rbNilai: number;
+    pembulatan: number;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("save_pengaturan_toko", { p_input: input });
+    return { store: requireStore(result) };
+  },
+
+  async saveProdukBiaya(input: {
+    produkId: string;
+    biayaLangsungPerPcs: number;
+    biayaKemasanPerPcs: number;
+    rbMode: "default" | "persen" | "nominal";
+    rbNilai?: number | null;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("save_produk_biaya", { p_input: input });
+    return { store: requireStore(result) };
+  },
+
+  async koreksiStokBahan(input: {
+    bahanBakuId: string;
+    stokBaru: number;
+    alasan: string;
+  }): Promise<{ store: StoreData }> {
+    const result = await call("koreksi_stok_bahan", { p_input: input });
+    return { store: requireStore(result) };
+  },
+
+  async rekomendasiHargaProduk(
+    produkId: string,
+    marginPersen?: number
+  ): Promise<RekomendasiHarga> {
+    const result = await call<
+      {
+        hppDasarPerPcs?: number;
+        rbCostPerPcs?: number;
+        hppRealPerPcs?: number;
+        hargaSekarang?: number;
+        marginPersen?: number;
+        pembulatan?: number;
+        rekomendasiHarga?: number;
+      } & RpcEnvelope
+    >("rekomendasi_harga_produk", {
+      p_produk_id: produkId,
+      p_margin_persen: marginPersen ?? null,
+    });
+    return {
+      produkId,
+      hppDasarPerPcs: result.hppDasarPerPcs ?? 0,
+      rbCostPerPcs: result.rbCostPerPcs ?? 0,
+      hppRealPerPcs: result.hppRealPerPcs ?? 0,
+      hargaSekarang: result.hargaSekarang ?? 0,
+      marginPersen: result.marginPersen ?? 0,
+      pembulatan: result.pembulatan ?? 500,
+      rekomendasiHarga: result.rekomendasiHarga ?? 0,
+    };
+  },
+
+  async terapkanHargaProduk(
+    produkId: string,
+    harga?: number,
+    sumber: "manual" | "rekomendasi" = "rekomendasi"
+  ): Promise<{ store: StoreData; hargaBaru: number }> {
+    const result = await call<
+      { hargaBaru?: number } & RpcEnvelope
+    >("terapkan_harga_produk", {
+      p_produk_id: produkId,
+      p_harga: harga ?? null,
+      p_sumber: sumber,
+    });
+    return {
+      store: requireStore(result),
+      hargaBaru: result.hargaBaru ?? 0,
     };
   },
 };

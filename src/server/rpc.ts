@@ -136,6 +136,34 @@ const specs: Record<string, RpcSpec> = {
     sql: "select public.hitung_hpp_harian($1::date) as result",
     params: (a) => [a.p_tanggal ?? null],
   },
+  get_pengaturan_toko: {
+    sql: "select public.get_pengaturan_toko() as result",
+    params: () => [],
+  },
+  save_pengaturan_toko: {
+    sql: "select public.save_pengaturan_toko($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
+  save_produk_biaya: {
+    sql: "select public.save_produk_biaya($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
+  koreksi_stok_bahan: {
+    sql: "select public.koreksi_stok_bahan($1::jsonb) as result",
+    params: (a) => [JSON.stringify(a.p_input ?? {})],
+  },
+  rekomendasi_harga_produk: {
+    sql: "select public.rekomendasi_harga_produk($1::uuid, $2::numeric) as result",
+    params: (a) => [a.p_produk_id ?? null, a.p_margin_persen ?? null],
+  },
+  terapkan_harga_produk: {
+    sql: "select public.terapkan_harga_produk($1::uuid, $2::integer, $3::text) as result",
+    params: (a) => [
+      a.p_produk_id ?? null,
+      a.p_harga ?? null,
+      a.p_sumber ?? "rekomendasi",
+    ],
+  },
 };
 
 export const rpcMethodNames = new Set(Object.keys(specs));

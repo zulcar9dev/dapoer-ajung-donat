@@ -134,10 +134,88 @@ export type StockAdjustment = {
 export type BahanBaku = {
   id: ID;
   name: string;
+  kategori: string;
   satuan: string;
+  satuanBeli: string;
+  isiKemasan: number;
+  supplier: string;
+  aktif: boolean;
+  stokMinimum: number;
   hargaPokokPerSatuan: number;
   stokTersedia: number;
   updatedAt: string;
+};
+
+export type BahanBakuHarga = {
+  id: ID;
+  bahanBakuId: ID;
+  harga: number;
+  sumber: "awal" | "pembelian" | "manual" | "koreksi";
+  createdAt: string;
+};
+
+export type BahanBakuStokMutasi = {
+  id: ID;
+  bahanBakuId: ID;
+  tanggal: string;
+  delta: number;
+  stokSetelah: number;
+  sumber: "awal" | "pembelian" | "produksi" | "koreksi";
+  alasan: string;
+  refType?: string | null;
+  refId?: ID | null;
+  createdAt: string;
+};
+
+export type PengaturanToko = {
+  targetMarginPersen: number;
+  rbMode: "persen" | "nominal";
+  rbNilai: number;
+  pembulatan: number;
+};
+
+export type ProdukBiaya = {
+  produkId: ID;
+  biayaLangsungPerPcs: number;
+  biayaKemasanPerPcs: number;
+  rbMode: "default" | "persen" | "nominal";
+  rbNilai: number | null;
+};
+
+export type ProdukHargaRiwayat = {
+  id: ID;
+  produkId: ID;
+  hargaLama: number;
+  hargaBaru: number;
+  hppReal: number;
+  marginPersen: number | null;
+  sumber: "manual" | "rekomendasi";
+  createdAt: string;
+};
+
+export type MarginItem = {
+  produkId: ID;
+  nama: string;
+  tipe: ProductType;
+  aktif: boolean;
+  hargaJual: number;
+  hppDasarPerPcs: number;
+  rbCostPerPcs: number;
+  hppRealPerPcs: number;
+  marginPersen: number | null;
+  diBawahTarget: boolean;
+  rekomendasiHarga: number;
+};
+
+export type RekomendasiHarga = {
+  produkId: ID;
+  hppDasarPerPcs: number;
+  rbCostPerPcs: number;
+  hppRealPerPcs: number;
+  hargaSekarang: number;
+  marginPersen: number;
+  pembulatan: number;
+  rekomendasiHarga: number;
 };
 
 export type ResepItem = {
@@ -155,20 +233,37 @@ export type ProduksiHarian = {
   catatan: string;
   hppPerPcs: number;
   totalHpp: number;
+  hppDasarPerPcs: number;
+  rbCostPerPcs: number;
+  hppRealPerPcs: number;
 };
 
 export type HppRincian = {
-  bahanBakuId: ID;
+  bahanBakuId?: ID;
+  produkId?: ID;
   nama: string;
-  satuan: string;
-  qtyPerPcs: number;
-  hargaPokokPerSatuan: number;
+  satuan?: string;
+  qtyPerPcs?: number;
+  qty?: number;
+  hargaPokokPerSatuan?: number;
+  hppRealPerPcs?: number;
   subtotal: number;
 };
 
 export type HppProduk = {
   produkId: ID;
   hppPerPcs: number;
+  hppDasarPerPcs: number;
+  rbCostPerPcs: number;
+  hppRealPerPcs: number;
+  biayaLangsungPerPcs: number;
+  biayaKemasanPerPcs: number;
+  hargaJual: number;
+  marginPersen: number | null;
+  targetMarginPersen: number;
+  pembulatan: number;
+  rbMode: string;
+  rbNilai: number;
   rincian: HppRincian[];
 };
 
@@ -186,7 +281,13 @@ export type StoreData = {
   stocks: Record<ID, number>;
   adjustments: StockAdjustment[];
   bahanBaku: BahanBaku[];
+  bahanHarga: BahanBakuHarga[];
+  stokMutasi: BahanBakuStokMutasi[];
   resep: ResepItem[];
+  produkBiaya: ProdukBiaya[];
+  hargaRiwayat: ProdukHargaRiwayat[];
+  marginDashboard: MarginItem[];
+  pengaturan: PengaturanToko;
   produksiHarian: ProduksiHarian[];
 };
 

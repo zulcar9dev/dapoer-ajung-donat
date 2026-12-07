@@ -148,6 +148,32 @@ export function useSaveProduksiHarian() {
   return useStoreMutation(api.saveProduksiHarian);
 }
 
+export function useSavePengaturanToko() {
+  return useStoreMutation(api.savePengaturanToko);
+}
+
+export function useSaveProdukBiaya() {
+  return useStoreMutation(api.saveProdukBiaya);
+}
+
+export function useKoreksiStokBahan() {
+  return useStoreMutation(api.koreksiStokBahan);
+}
+
+export function useTerapkanHargaProduk() {
+  return useStoreMutation(
+    ({
+      produkId,
+      harga,
+      sumber,
+    }: {
+      produkId: string;
+      harga?: number;
+      sumber?: "manual" | "rekomendasi";
+    }) => api.terapkanHargaProduk(produkId, harga, sumber)
+  );
+}
+
 export function useOfflineMode() {
   return useSyncExternalStore(
     subscribeConnectivity,

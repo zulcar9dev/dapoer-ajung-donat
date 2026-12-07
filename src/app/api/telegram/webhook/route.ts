@@ -1,6 +1,12 @@
 import { NextResponse, after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import {
+  formatStockAlerts,
+  handleAssistantCallback,
+  handleAssistantText,
+  sendTelegramDocument,
+} from "@/server/telegram-assistant";
 import { runRpc } from "@/server/rpc";
 
 /**
@@ -512,6 +518,7 @@ async function handleKonfirmasi(chatId: number, messageId?: number) {
         tanggal: businessDate(),
         catatan: "Dari struk Telegram",
         fileStrukUrl: pending.fileUrl,
+        sumber: "telegram",
         items: items.map((item) => ({
           namaBahan: item.nama,
           qty: item.jumlah,
@@ -530,6 +537,7 @@ async function handleKonfirmasi(chatId: number, messageId?: number) {
       bahanBakuBaru?: number;
       bahanBakuDiperbarui?: number;
       bahanBakuDilewati?: number;
+      store?: unknown;
       warnings?: Array<{ nama?: string; pesan?: string }>;
     };
 
@@ -561,6 +569,8 @@ async function handleKonfirmasi(chatId: number, messageId?: number) {
       });
     }
 
+    const stokMenipis = formatStockAlerts(detail.store);
+
     await sendMessage(
       chatId,
       [
@@ -570,6 +580,7 @@ async function handleKonfirmasi(chatId: number, messageId?: number) {
         `Total: <b>${rupiah(pending.totalHarga)}</b>`,
         ringkasan ? `Bahan baku: ${ringkasan}.` : "",
         catatanTambahan ? `\n⚠️ <b>Perlu dicek:</b>\n${catatanTambahan}` : "",
+        stokMenipis ? `\n📦 <b>Stok menipis:</b>\n${stokMenipis}` : "",
       ]
         .filter(Boolean)
         .join("\n")
@@ -757,6 +768,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    const assistantReply = data ? await handleAssistantCallback(data) : null;
+    if (assistantReply) {
+      if (assistantReply.document) {
+        await sendTelegramDocument(
+          chatId,
+          assistantReply.document.filename,
+          assistantReply.document.content,
+          assistantReply.text
+        );
+      } else {
+        await sendMessage(chatId, assistantReply.text, assistantReply.replyMarkup);
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ ok: true });
   }
 
@@ -777,25 +803,6 @@ export async function POST(request: Request) {
     const text = (message.text ?? "").trim();
     const command = text.split(/\s+/)[0].toLowerCase();
 
-    if (command === "/start" || command === "/help") {
-      await sendMessage(
-        chatId,
-        [
-          "👋 <b>Dapoer Ajung — Scan Struk</b>",
-          "",
-          "Kirim <b>foto struk pembelian</b>, lalu saya akan:",
-          "1. Membaca item pada struk dengan AI.",
-          "2. Menyaring hanya bahan kue.",
-          "3. Menunggu konfirmasi Anda sebelum menyimpan.",
-          "",
-          `Chat ID Anda: <code>${chatId}</code>`,
-          "",
-          "Perintah: /batal untuk membatalkan struk yang menunggu konfirmasi.",
-        ].join("\n")
-      );
-      return NextResponse.json({ ok: true });
-    }
-
     if (command === "/id") {
       await sendMessage(chatId, `Chat ID Anda: <code>${chatId}</code>`);
       return NextResponse.json({ ok: true });
@@ -812,6 +819,21 @@ export async function POST(request: Request) {
           ? "❌ Struk yang menunggu konfirmasi dibatalkan."
           : "Tidak ada struk yang menunggu konfirmasi."
       );
+      return NextResponse.json({ ok: true });
+    }
+
+    const assistantReply = await handleAssistantText(text, chatId);
+    if (assistantReply) {
+      if (assistantReply.document) {
+        await sendTelegramDocument(
+          chatId,
+          assistantReply.document.filename,
+          assistantReply.document.content,
+          assistantReply.text
+        );
+      } else {
+        await sendMessage(chatId, assistantReply.text, assistantReply.replyMarkup);
+      }
       return NextResponse.json({ ok: true });
     }
 
