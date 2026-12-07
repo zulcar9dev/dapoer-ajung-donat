@@ -187,11 +187,15 @@ export const rpcMethodNames = new Set(Object.keys(specs));
 async function run<T>(
   userId: string,
   sql: string,
-  values: unknown[]
+  values: unknown[],
+  sumber?: string
 ): Promise<T | null> {
   const rows = await prisma.$transaction(async (tx) => {
     // `true` = pengaturan hanya berlaku untuk transaksi ini.
     await tx.$executeRaw`select set_config('app.user_id', ${userId}, true)`;
+    if (sumber) {
+      await tx.$executeRaw`select set_config('app.audit_sumber', ${sumber}, true)`;
+    }
     return tx.$queryRawUnsafe<Array<{ result: T }>>(sql, ...values);
   });
 
@@ -201,12 +205,13 @@ async function run<T>(
 export async function runRpc(
   userId: string,
   method: string,
-  args: Record<string, unknown> = {}
+  args: Record<string, unknown> = {},
+  opts?: { sumber?: string }
 ): Promise<RpcEnvelope | null> {
   const spec = specs[method];
   if (!spec) return null;
 
-  return run<RpcEnvelope>(userId, spec.sql, spec.params(args));
+  return run<RpcEnvelope>(userId, spec.sql, spec.params(args), opts?.sumber);
 }
 
 /**

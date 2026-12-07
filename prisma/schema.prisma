@@ -497,6 +497,23 @@ model ProdukHargaKanal {
   @@map("produk_harga_kanal")
 }
 
+/// Jejak audit: siapa mengubah apa, dari web atau Telegram.
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  aksi      String
+  entitas   String
+  entitasId String?  @map("entitas_id") @db.Uuid
+  detail    Json     @default("{}")
+  sumber    String   @default("web")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([storeId, createdAt(sort: Desc)], map: "audit_log_store_created_idx")
+  @@index([storeId, entitas, entitasId], map: "audit_log_store_entitas_idx")
+  @@map("audit_log")
+}
+
 /// Hasil scan struk Telegram yang menunggu konfirmasi pemilik.
 /// Callback Telegram tidak menyimpan state, jadi item disimpan di sini sampai
 /// tombol "Konfirmasi & Simpan" ditekan.

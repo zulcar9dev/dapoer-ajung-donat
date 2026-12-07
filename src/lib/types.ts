@@ -265,6 +265,27 @@ export type HargaKanalItem = {
   aktif: boolean;
 };
 
+export type PeranAnggota = "owner" | "admin" | "kasir";
+
+export type AnggotaToko = {
+  userId: ID;
+  email: string;
+  nama: string;
+  role: string;
+  createdAt: string;
+};
+
+export type AuditLogItem = {
+  id: ID;
+  userId: ID | null;
+  aksi: string;
+  entitas: string;
+  entitasId: ID | null;
+  detail: Record<string, unknown>;
+  sumber: string;
+  createdAt: string;
+};
+
 export type ResepItem = {
   id: ID;
   produkId: ID;
@@ -339,6 +360,9 @@ export type StoreData = {
   kanalPenjualan: KanalPenjualan[];
   produkHargaKanal: ProdukHargaKanal[];
   hargaKanalDashboard: HargaKanalItem[];
+  peranSaya: string;
+  anggotaToko: AnggotaToko[];
+  auditLog: AuditLogItem[];
 };
 
 export type Session = {

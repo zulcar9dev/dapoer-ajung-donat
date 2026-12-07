@@ -528,7 +528,7 @@ async function handleKonfirmasi(chatId: number, messageId?: number) {
         })),
       },
       p_client_request_id: pending.id,
-    });
+    }, { sumber: "telegram" });
 
     if (!result?.ok) {
       throw new Error(result?.message ?? "Pembelian gagal disimpan.");

@@ -23,6 +23,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { useSession } from "@/components/app-shell/session-context";
 import { Logo, Wordmark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -43,7 +45,8 @@ import {
   useResetDemo,
   useStore,
 } from "@/lib/hooks";
-import { initials } from "@/lib/format";
+import { formatDateLong, initials } from "@/lib/format";
+import type { AuditLogItem } from "@/lib/types";
 import { cn } from "cn";
 
 const manageLinks = [
@@ -91,6 +94,76 @@ const toneClasses = {
   cocoa: "bg-cream-muted text-cocoa",
 };
 
+const peranLabel: Record<string, string> = {
+  owner: "Pemilik",
+  admin: "Admin dapur",
+  kasir: "Kasir",
+};
+
+const entitasLabel: Record<string, string> = {
+  products: "Produk",
+  categories: "Kategori",
+  product_components: "Komponen paket",
+  bahan_baku: "Bahan baku",
+  resep_produk: "Resep",
+  produk_biaya: "Biaya produk",
+  pengaturan_toko: "Pengaturan toko",
+  produksi_harian: "Produksi harian",
+  pembelian_bahan: "Pembelian bahan",
+  kanal_penjualan: "Kanal",
+  produk_harga_kanal: "Harga kanal",
+  sales: "Penjualan",
+  orders: "Pesanan",
+  expenses: "Biaya",
+  store_members: "Anggota tim",
+  stores: "Toko",
+};
+
+const opLabel: Record<string, string> = {
+  insert: "ditambahkan",
+  update: "diubah",
+  delete: "dihapus",
+};
+
+function nilaiAudit(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "object") {
+    const text = JSON.stringify(value);
+    return text.length > 48 ? `${text.slice(0, 48)}…` : text;
+  }
+  return String(value);
+}
+
+function auditTitle(aksi: string): string {
+  if (aksi === "reset_demo") return "Reset data demo";
+  const [entitas, op] = aksi.split(".");
+  return `${entitasLabel[entitas] ?? entitas} ${opLabel[op] ?? op ?? ""}`.trim();
+}
+
+function auditDetail(item: AuditLogItem): string {
+  const detail = item.detail ?? {};
+  const op = typeof detail.op === "string" ? detail.op : "";
+
+  if (op === "update") {
+    const perubahan = (detail.perubahan ?? {}) as Record<
+      string,
+      { dari?: unknown; ke?: unknown }
+    >;
+    return Object.entries(perubahan)
+      .map(([key, value]) => `${key}: ${nilaiAudit(value?.dari)} → ${nilaiAudit(value?.ke)}`)
+      .join(" · ");
+  }
+
+  const data = (detail.data ?? {}) as Record<string, unknown>;
+  const nama = data.nama ?? data.name ?? data.email;
+  if (typeof nama === "string" && nama) return nama;
+  if (typeof data.total === "number") {
+    return `Total Rp ${data.total.toLocaleString("id-ID")}`;
+  }
+  if (typeof data.code === "string") return data.code;
+  return "";
+}
+
 export default function LainnyaPage() {
   const router = useRouter();
   const session = useSession();
@@ -100,6 +173,74 @@ export default function LainnyaPage() {
   const clearCart = useCartStore((state) => state.clear);
 
   const [resetOpen, setResetOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteNama, setInviteNama] = useState("");
+  const [invitePassword, setInvitePassword] = useState("");
+  const [invitePeran, setInvitePeran] = useState("kasir");
+  const [anggotaBusy, setAnggotaBusy] = useState(false);
+
+  const callAnggota = async (payload: Record<string, string>) => {
+    const res = await fetch("/api/anggota", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      message?: string;
+    } | null;
+    if (!res.ok || !body?.ok) {
+      throw new Error(body?.message ?? "Permintaan gagal.");
+    }
+    await refetch();
+  };
+
+  const handleUndang = async () => {
+    setAnggotaBusy(true);
+    try {
+      await callAnggota({
+        aksi: "undang",
+        email: inviteEmail,
+        nama: inviteNama,
+        password: invitePassword,
+        peran: invitePeran,
+      });
+      toast.success("Anggota ditambahkan", {
+        description: `${inviteEmail} bergabung sebagai ${peranLabel[invitePeran] ?? invitePeran}.`,
+      });
+      setInviteEmail("");
+      setInviteNama("");
+      setInvitePassword("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menambahkan anggota.");
+    } finally {
+      setAnggotaBusy(false);
+    }
+  };
+
+  const handlePeran = async (userId: string, peran: string) => {
+    setAnggotaBusy(true);
+    try {
+      await callAnggota({ aksi: "peran", userId, peran });
+      toast.success("Peran diubah");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal mengubah peran.");
+    } finally {
+      setAnggotaBusy(false);
+    }
+  };
+
+  const handleHapusAnggota = async (userId: string) => {
+    setAnggotaBusy(true);
+    try {
+      await callAnggota({ aksi: "hapus", userId });
+      toast.success("Anggota dihapus");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menghapus anggota.");
+    } finally {
+      setAnggotaBusy(false);
+    }
+  };
 
   const handleLogout = () => {
     setSimulatedOffline(false);
@@ -168,6 +309,16 @@ export default function LainnyaPage() {
     "/laporan": "Omzet, biaya, dan laba",
   };
 
+  const pelakuLabel = (userId: string | null) => {
+    if (!userId) return "sistem";
+    const member = data.anggotaToko.find((item) => item.userId === userId);
+    return member ? member.nama || member.email : "sistem";
+  };
+
+  const visibleLinks = manageLinks.filter(
+    (item) => !(data.peranSaya === "kasir" && item.href === "/dapur")
+  );
+
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
@@ -217,7 +368,7 @@ export default function LainnyaPage() {
           Kelola toko
         </p>
         <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
-          {manageLinks.map((item) => (
+          {visibleLinks.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -291,6 +442,177 @@ export default function LainnyaPage() {
           </div>
         </section>
       ) : null}
+
+      <section>
+        <p className="mb-2 px-1 text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+          Tim toko
+        </p>
+        <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
+          {data.anggotaToko.map((member) => {
+            const isSelf = member.email === session.email;
+            const canManage =
+              data.peranSaya === "owner" && member.role !== "owner" && !isSelf;
+            return (
+              <div key={member.userId} className="flex items-center gap-3 px-4 py-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-extrabold text-brand-deep">
+                  {initials(member.nama || member.email)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-foreground">
+                    {member.nama || member.email}
+                    {isSelf ? " (Anda)" : ""}
+                  </p>
+                  <p className="truncate text-[0.66rem] text-muted-foreground">
+                    {member.email} · sejak {formatDateLong(member.createdAt)}
+                  </p>
+                </div>
+                {canManage ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <select
+                      value={member.role}
+                      disabled={anggotaBusy}
+                      onChange={(event) =>
+                        void handlePeran(member.userId, event.target.value)
+                      }
+                      className="h-9 rounded-lg border border-input bg-transparent px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                      aria-label={`Peran ${member.nama || member.email}`}
+                    >
+                      <option value="admin">Admin dapur</option>
+                      <option value="kasir">Kasir</option>
+                    </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={anggotaBusy}
+                      onClick={() => void handleHapusAnggota(member.userId)}
+                      className="border-brick/30 text-brick"
+                    >
+                      Hapus
+                    </Button>
+                  </div>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-brand-soft px-2.5 py-1 text-[0.62rem] font-bold text-brand-deep">
+                    {peranLabel[member.role] ?? member.role}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+
+          {data.peranSaya === "owner" ? (
+            <div className="flex flex-col gap-2.5 px-4 py-4">
+              <p className="text-xs font-bold text-foreground">Undang anggota</p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="invite-email">Email</Label>
+                  <Input
+                    id="invite-email"
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(event) => setInviteEmail(event.target.value)}
+                    placeholder="nama@email.com"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="invite-nama">Nama</Label>
+                  <Input
+                    id="invite-nama"
+                    value={inviteNama}
+                    onChange={(event) => setInviteNama(event.target.value)}
+                    placeholder="Nama anggota"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="invite-password">Kata sandi sementara</Label>
+                  <Input
+                    id="invite-password"
+                    type="password"
+                    value={invitePassword}
+                    onChange={(event) => setInvitePassword(event.target.value)}
+                    placeholder="Minimal 8 karakter"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="invite-peran">Peran</Label>
+                  <select
+                    id="invite-peran"
+                    value={invitePeran}
+                    onChange={(event) => setInvitePeran(event.target.value)}
+                    className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+                  >
+                    <option value="admin">Admin dapur</option>
+                    <option value="kasir">Kasir</option>
+                  </select>
+                </div>
+              </div>
+              <p className="text-[0.66rem] leading-relaxed text-muted-foreground">
+                Admin dapur boleh mengelola bahan, resep, harga, dan produksi.
+                Kasir hanya penjualan, pesanan, dan biaya. Hanya pemilik yang
+                dapat mengelola tim dan me-reset data demo.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                className="self-start"
+                disabled={anggotaBusy}
+                onClick={() => void handleUndang()}
+              >
+                Undang anggota
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      <section>
+        <p className="mb-2 px-1 text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+          Log audit
+        </p>
+        <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
+          {data.auditLog.length === 0 ? (
+            <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+              Belum ada perubahan tercatat. Perubahan produk, harga, stok, dan
+              penjualan akan muncul di sini.
+            </p>
+          ) : (
+            data.auditLog.slice(0, 30).map((item) => (
+              <div key={item.id} className="flex items-start gap-3 px-4 py-3">
+                <span
+                  className={
+                    item.sumber === "telegram"
+                      ? "flex size-9 shrink-0 items-center justify-center rounded-lg bg-gold-soft text-[#7c5a12]"
+                      : "flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-deep"
+                  }
+                >
+                  {item.sumber === "telegram" ? (
+                    <Receipt size={16} weight="duotone" />
+                  ) : (
+                    <ShieldCheck size={16} weight="duotone" />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-foreground">
+                    {auditTitle(item.aksi)}
+                  </p>
+                  {auditDetail(item) ? (
+                    <p className="mt-0.5 truncate text-[0.68rem] text-muted-foreground">
+                      {auditDetail(item)}
+                    </p>
+                  ) : null}
+                  <p className="mt-0.5 text-[0.62rem] text-muted-foreground">
+                    {formatDateLong(item.createdAt)} · oleh {pelakuLabel(item.userId)} ·{" "}
+                    {item.sumber === "telegram" ? "Telegram" : "web"}
+                  </p>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+        <p className="mt-1.5 px-1 text-[0.62rem] text-muted-foreground">
+          Menampilkan 100 perubahan terakhir yang tercatat di server.
+        </p>
+      </section>
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <div className="flex items-start gap-2.5">

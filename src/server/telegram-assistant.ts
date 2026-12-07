@@ -915,7 +915,7 @@ async function handlePendingAksiCallback(
         p_produk_id: payload.produkId,
         p_harga: payload.rekomendasiHarga,
         p_sumber: "rekomendasi",
-      });
+      }, { sumber: "telegram" });
       if (!result?.ok) {
         throw new Error(result?.message ?? "Harga gagal diterapkan.");
       }
@@ -957,7 +957,7 @@ async function handlePendingAksiCallback(
         stokBaru: payload.stokBaru,
         alasan: payload.alasan,
       },
-    });
+    }, { sumber: "telegram" });
     if (!result?.ok) {
       throw new Error(result?.message ?? "Koreksi stok gagal disimpan.");
     }
