@@ -9,6 +9,7 @@ import {
   CaretRight,
   ChartLineUp,
   CircleNotch,
+  CookingPot,
   Info,
   Package,
   Receipt,
@@ -59,6 +60,13 @@ const manageLinks = [
     description: "Atur produk satuan, paket, dan status aktif.",
     icon: Cake,
     tone: "gold" as const,
+  },
+  {
+    href: "/dapur",
+    label: "Dapur",
+    description: "Bahan baku, resep, HPP per pcs, dan produksi harian.",
+    icon: CookingPot,
+    tone: "brand" as const,
   },
   {
     href: "/biaya",

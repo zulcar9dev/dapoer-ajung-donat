@@ -131,6 +131,52 @@ export type StockAdjustment = {
   refCode?: string;
 };
 
+export type BahanBaku = {
+  id: ID;
+  name: string;
+  satuan: string;
+  hargaPokokPerSatuan: number;
+  stokTersedia: number;
+  updatedAt: string;
+};
+
+export type ResepItem = {
+  id: ID;
+  produkId: ID;
+  bahanBakuId: ID;
+  qtyPerPcs: number;
+};
+
+export type ProduksiHarian = {
+  id: ID;
+  produkId: ID;
+  tanggal: string;
+  jumlahHasil: number;
+  catatan: string;
+  hppPerPcs: number;
+  totalHpp: number;
+};
+
+export type HppRincian = {
+  bahanBakuId: ID;
+  nama: string;
+  satuan: string;
+  qtyPerPcs: number;
+  hargaPokokPerSatuan: number;
+  subtotal: number;
+};
+
+export type HppProduk = {
+  produkId: ID;
+  hppPerPcs: number;
+  rincian: HppRincian[];
+};
+
+export type DapurWarning = {
+  nama: string;
+  pesan: string;
+};
+
 export type StoreData = {
   storeName: string;
   products: Product[];
@@ -139,6 +185,9 @@ export type StoreData = {
   expenses: Expense[];
   stocks: Record<ID, number>;
   adjustments: StockAdjustment[];
+  bahanBaku: BahanBaku[];
+  resep: ResepItem[];
+  produksiHarian: ProduksiHarian[];
 };
 
 export type Session = {

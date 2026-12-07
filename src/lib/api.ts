@@ -1,7 +1,9 @@
 import { signIn, signOut } from "next-auth/react";
 import type {
   ApiErrorCode,
+  DapurWarning,
   ExpenseInput,
+  HppProduk,
   ID,
   Order,
   OrderInput,
@@ -409,13 +411,35 @@ export const api = {
       hargaSatuan: number;
       subtotal: number;
     }>;
-  }): Promise<{ store: StoreData; id: string; totalHarga: number }> {
-    const result = await call<{ id: string; totalHarga: number } & RpcEnvelope>("create_pembelian_bahan", {
+  }): Promise<{
+    store: StoreData;
+    id: string;
+    totalHarga: number;
+    bahanBakuBaru: number;
+    bahanBakuDiperbarui: number;
+    warnings: DapurWarning[];
+  }> {
+    const result = await call<
+      {
+        id: string;
+        totalHarga: number;
+        bahanBakuBaru?: number;
+        bahanBakuDiperbarui?: number;
+        warnings?: DapurWarning[];
+      } & RpcEnvelope
+    >("create_pembelian_bahan", {
       p_input: input,
       p_client_request_id: requestId(),
     });
     if (!result.id) throw new ApiError("SERVER", "Data pembelian tidak lengkap.");
-    return { store: requireStore(result), id: result.id, totalHarga: result.totalHarga };
+    return {
+      store: requireStore(result),
+      id: result.id,
+      totalHarga: result.totalHarga,
+      bahanBakuBaru: result.bahanBakuBaru ?? 0,
+      bahanBakuDiperbarui: result.bahanBakuDiperbarui ?? 0,
+      warnings: result.warnings ?? [],
+    };
   },
 
   async saveResepProduk(input: {
@@ -427,13 +451,50 @@ export const api = {
     return { store: requireStore(result) };
   },
 
+  async deleteResepProduk(id: string): Promise<{ store: StoreData }> {
+    const result = await call("delete_resep_produk", { p_id: id });
+    return { store: requireStore(result) };
+  },
+
+  async deleteBahanBaku(id: string): Promise<{ store: StoreData }> {
+    const result = await call("delete_bahan_baku", { p_id: id });
+    return { store: requireStore(result) };
+  },
+
   async saveProduksiHarian(input: {
     produkId: string;
     tanggal: string;
     jumlahHasil: number;
     catatan?: string;
-  }): Promise<{ store: StoreData }> {
-    const result = await call("save_produksi_harian", { p_input: input });
-    return { store: requireStore(result) };
+  }): Promise<{
+    store: StoreData;
+    hppPerPcs: number;
+    totalHpp: number;
+    warnings: DapurWarning[];
+  }> {
+    const result = await call<
+      {
+        hppPerPcs?: number;
+        totalHpp?: number;
+        warnings?: DapurWarning[];
+      } & RpcEnvelope
+    >("save_produksi_harian", { p_input: input });
+    return {
+      store: requireStore(result),
+      hppPerPcs: result.hppPerPcs ?? 0,
+      totalHpp: result.totalHpp ?? 0,
+      warnings: result.warnings ?? [],
+    };
+  },
+
+  async hitungHppProduk(produkId: string): Promise<HppProduk> {
+    const result = await call<
+      { hppPerPcs?: number; rincian?: HppProduk["rincian"] } & RpcEnvelope
+    >("hitung_hpp_produk", { p_produk_id: produkId });
+    return {
+      produkId,
+      hppPerPcs: result.hppPerPcs ?? 0,
+      rincian: result.rincian ?? [],
+    };
   },
 };

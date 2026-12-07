@@ -357,6 +357,8 @@ model ProduksiHarian {
   tanggal            DateTime @db.Date
   jumlahHasil        Int      @map("jumlah_hasil")
   catatan            String   @default("")
+  hppPerPcs          Int      @default(0) @map("hpp_per_pcs")
+  totalHpp           Int      @default(0) @map("total_hpp")
   createdBy          String?  @map("created_by") @db.Uuid
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)

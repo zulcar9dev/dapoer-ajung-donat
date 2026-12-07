@@ -526,6 +526,28 @@ async function handleKonfirmasi(chatId: number, messageId?: number) {
       throw new Error(result?.message ?? "Pembelian gagal disimpan.");
     }
 
+    const detail = result as {
+      bahanBakuBaru?: number;
+      bahanBakuDiperbarui?: number;
+      bahanBakuDilewati?: number;
+      warnings?: Array<{ nama?: string; pesan?: string }>;
+    };
+
+    const ringkasan = [
+      detail.bahanBakuBaru ? `${detail.bahanBakuBaru} bahan baku baru` : "",
+      detail.bahanBakuDiperbarui
+        ? `${detail.bahanBakuDiperbarui} bahan diperbarui`
+        : "",
+      detail.bahanBakuDilewati ? `${detail.bahanBakuDilewati} item dilewati` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    const catatanTambahan = (detail.warnings ?? [])
+      .slice(0, 5)
+      .map((warning) => `• ${escapeHtml(warning.pesan ?? "Satuan perlu dicek.")}`)
+      .join("\n");
+
     await prisma.telegramPendingStruk.update({
       where: { id: pending.id },
       data: { status: "saved" },
@@ -541,7 +563,16 @@ async function handleKonfirmasi(chatId: number, messageId?: number) {
 
     await sendMessage(
       chatId,
-      `✅ <b>Tersimpan!</b>\n\n${items.length} item bahan baku masuk ke pembelian tanggal ${businessDate()}.\nTotal: <b>${rupiah(pending.totalHarga)}</b>`
+      [
+        "✅ <b>Tersimpan!</b>",
+        "",
+        `${items.length} item masuk ke pembelian tanggal ${businessDate()}.`,
+        `Total: <b>${rupiah(pending.totalHarga)}</b>`,
+        ringkasan ? `Bahan baku: ${ringkasan}.` : "",
+        catatanTambahan ? `\n⚠️ <b>Perlu dicek:</b>\n${catatanTambahan}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
     );
   } catch (error) {
     await prisma.telegramPendingStruk.update({

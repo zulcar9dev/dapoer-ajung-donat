@@ -120,6 +120,22 @@ const specs: Record<string, RpcSpec> = {
     sql: "select public.save_produksi_harian($1::jsonb) as result",
     params: (a) => [JSON.stringify(a.p_input ?? {})],
   },
+  delete_bahan_baku: {
+    sql: "select public.delete_bahan_baku($1::uuid) as result",
+    params: (a) => [a.p_id ?? null],
+  },
+  delete_resep_produk: {
+    sql: "select public.delete_resep_produk($1::uuid) as result",
+    params: (a) => [a.p_id ?? null],
+  },
+  hitung_hpp_produk: {
+    sql: "select public.hitung_hpp_produk($1::uuid) as result",
+    params: (a) => [a.p_produk_id ?? null],
+  },
+  hitung_hpp_harian: {
+    sql: "select public.hitung_hpp_harian($1::date) as result",
+    params: (a) => [a.p_tanggal ?? null],
+  },
 };
 
 export const rpcMethodNames = new Set(Object.keys(specs));

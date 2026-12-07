@@ -2,6 +2,7 @@ import {
   CashRegister,
   ChartLineUp,
   ClipboardText,
+  CookingPot,
   Cake,
   List,
   Package,
@@ -18,6 +19,7 @@ export const primaryNav = [
 export const manageNav = [
   { href: "/stok", label: "Stok", icon: Package },
   { href: "/produk", label: "Produk", icon: Cake },
+  { href: "/dapur", label: "Dapur", icon: CookingPot },
   { href: "/biaya", label: "Biaya", icon: Receipt },
   { href: "/laporan", label: "Laporan", icon: ChartLineUp },
 ];

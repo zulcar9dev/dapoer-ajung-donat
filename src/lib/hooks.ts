@@ -136,6 +136,14 @@ export function useSaveResepProduk() {
   return useStoreMutation(api.saveResepProduk);
 }
 
+export function useDeleteResepProduk() {
+  return useStoreMutation(api.deleteResepProduk);
+}
+
+export function useDeleteBahanBaku() {
+  return useStoreMutation(api.deleteBahanBaku);
+}
+
 export function useSaveProduksiHarian() {
   return useStoreMutation(api.saveProduksiHarian);
 }
