@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Cake, CircleNotch, PencilSimple, Plus } from "@phosphor-icons/react";
+import {
+  Cake,
+  CircleNotch,
+  DownloadSimple,
+  PencilSimple,
+  Plus,
+  UploadSimple,
+} from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -24,6 +31,14 @@ import {
 } from "@/components/ui/dialog";
 import { showApiError, useSaveProduct, useStore } from "@/lib/hooks";
 import { formatRupiah } from "@/lib/format";
+import {
+  buildCsv,
+  csvNumber,
+  downloadCsv,
+  parseAktif,
+  parseCsvText,
+  pickField,
+} from "@/lib/csv";
 import type { ID, Product, ProductType, StoreData } from "@/lib/types";
 import { cn } from "cn";
 
@@ -58,6 +73,7 @@ export default function ProdukPage() {
   const { data, isLoading, isError, refetch } = useStore();
 
   const [productOpen, setProductOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -121,12 +137,26 @@ export default function ProdukPage() {
         title="Produk"
         description="Atur produk satuan dan paket. Paket berisi produk satuan; stok paket mengikuti isinya."
         actions={
-          <Button type="button" onClick={openCreate}>
-            <Plus size={16} weight="bold" />
-            Tambah produk
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
+              <UploadSimple size={16} />
+              Impor CSV
+            </Button>
+            <Button type="button" onClick={openCreate}>
+              <Plus size={16} weight="bold" />
+              Tambah produk
+            </Button>
+          </div>
         }
       />
+
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="sm:max-w-lg">
+          {importOpen ? (
+            <ImporProdukCsvForm store={data} onClose={() => setImportOpen(false)} />
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {data.products.length === 0 ? (
         <EmptyState
@@ -284,6 +314,240 @@ function ProductDialog({
         ) : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+type BarisImporProduk = {
+  nama: string;
+  kategori: string;
+  unit: string;
+  harga: number;
+  deskripsi: string;
+  aktif: boolean;
+  error: string | null;
+};
+
+function ImporProdukCsvForm({
+  store,
+  onClose,
+}: {
+  store: StoreData;
+  onClose: () => void;
+}) {
+  const saveProduct = useSaveProduct();
+  const [baris, setBaris] = useState<BarisImporProduk[] | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [selesai, setSelesai] = useState<string | null>(null);
+
+  const valid = (baris ?? []).filter((row) => !row.error);
+
+  const handleFile = async (file: File | undefined) => {
+    setParseError(null);
+    setSelesai(null);
+    setBaris(null);
+    if (!file) return;
+    setFileName(file.name);
+
+    try {
+      const parsed = parseCsvText(await file.text());
+      if (!parsed.headers.includes("nama")) {
+        setParseError("Kolom 'nama' tidak ditemukan. Unduh template untuk format yang benar.");
+        return;
+      }
+
+      const existingNames = new Set(
+        store.products.map((item) => item.name.toLowerCase())
+      );
+
+      const hasil: BarisImporProduk[] = parsed.rows.map((row) => {
+        const nama = (pickField(row, ["nama"]) ?? "").trim();
+        const kategori = (pickField(row, ["kategori"]) ?? "").trim();
+        const tipeRaw = (pickField(row, ["tipe", "jenis"]) ?? "satuan")
+          .trim()
+          .toLowerCase();
+        const hargaRaw = pickField(row, ["harga", "harga_jual", "hargajual"]);
+        const harga = hargaRaw === undefined ? Number.NaN : csvNumber(hargaRaw);
+
+        let error: string | null = null;
+        if (nama.length < 2) error = "Nama minimal 2 karakter.";
+        else if (existingNames.has(nama.toLowerCase()))
+          error = "Nama sudah dipakai produk lain.";
+        else if (kategori.length < 2)
+          error = "Kategori minimal 2 karakter.";
+        else if (tipeRaw === "paket" || tipeRaw === "package")
+          error = "Paket tidak bisa diimpor (butuh isi) — buat lewat Tambah produk.";
+        else if (!["single", "satuan", ""].includes(tipeRaw))
+          error = "Tipe harus satuan.";
+        else if (Number.isNaN(harga) || harga <= 0)
+          error = "Harga jual harus lebih dari nol.";
+
+        return {
+          nama,
+          kategori,
+          unit: (pickField(row, ["satuan", "unit"]) ?? "pcs").trim() || "pcs",
+          harga: Number.isNaN(harga) ? 0 : harga,
+          deskripsi: (pickField(row, ["deskripsi", "keterangan"]) ?? "").trim(),
+          aktif: parseAktif(pickField(row, ["aktif"])),
+          error,
+        };
+      });
+
+      if (hasil.length === 0) {
+        setParseError("Tidak ada baris data pada file.");
+        return;
+      }
+      setBaris(hasil);
+    } catch {
+      setParseError("File tidak bisa dibaca. Pastikan formatnya CSV teks.");
+    }
+  };
+
+  const handleImport = async () => {
+    if (!baris) return;
+    const gagal: string[] = [];
+    let sukses = 0;
+
+    for (const [index, row] of baris.entries()) {
+      if (row.error) continue;
+      setProgress(`Mengimpor ${index + 1} dari ${baris.length}: ${row.nama}`);
+      try {
+        await saveProduct.mutateAsync({
+          name: row.nama,
+          category: row.kategori,
+          type: "single",
+          unit: row.unit,
+          price: Math.round(row.harga),
+          description: row.deskripsi,
+          active: row.aktif,
+          components: [],
+        });
+        sukses++;
+      } catch (err) {
+        gagal.push(`${row.nama}: ${err instanceof Error ? err.message : "gagal"}`);
+      }
+    }
+
+    setProgress(null);
+    setSelesai(
+      `${sukses} baris berhasil${gagal.length > 0 ? `, ${gagal.length} gagal` : ""}.`
+    );
+    if (gagal.length === 0) {
+      toast.success("Impor selesai", { description: `${sukses} produk dimuat.` });
+      onClose();
+    } else {
+      toast.warning("Impor selesai dengan gagal", {
+        description: gagal.slice(0, 3).join(" · "),
+      });
+    }
+  };
+
+  const handleTemplate = () => {
+    downloadCsv(
+      "template-produk.csv",
+      buildCsv(
+        ["nama", "kategori", "tipe", "satuan", "harga", "deskripsi", "aktif"],
+        [
+          ["Donat gula", "Donat", "satuan", "pcs", 3000, "Donat gula klasik", "ya"],
+          ["Roti cokelat", "Roti", "satuan", "pcs", 8000, "", "ya"],
+        ]
+      )
+    );
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Impor produk dari CSV</DialogTitle>
+        <DialogDescription>
+          Pratinjau dulu sebelum disimpan. Hanya produk satuan; paket dibuat
+          manual lewat Tambah produk. Nama yang sudah dipakai dilewati.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="file"
+            accept=".csv,text/csv"
+            className="h-11 max-w-xs"
+            onChange={(event) => void handleFile(event.target.files?.[0])}
+          />
+          <Button type="button" variant="outline" size="sm" onClick={handleTemplate}>
+            <DownloadSimple size={14} />
+            Template
+          </Button>
+        </div>
+        <p className="text-[0.62rem] leading-relaxed text-muted-foreground">
+          Kolom: nama, kategori, tipe (satuan), satuan, harga, deskripsi,
+          aktif. Pemisah titik koma atau koma; angka desimal gunakan titik.
+        </p>
+
+        {fileName && baris ? (
+          <p className="text-[0.68rem] font-semibold text-foreground">
+            {fileName} · {baris.length} baris ({valid.length} valid)
+          </p>
+        ) : null}
+
+        {parseError ? (
+          <p className="rounded-lg bg-brick-soft px-3 py-2 text-xs font-semibold text-brick">
+            {parseError}
+          </p>
+        ) : null}
+
+        {baris ? (
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-border/60">
+            <div className="divide-y divide-border/60">
+              {baris.map((row, index) => (
+                <div key={index} className="flex items-center gap-2 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-foreground">
+                      {row.nama || "(tanpa nama)"}
+                    </p>
+                    <p className="text-[0.62rem] text-muted-foreground">
+                      {row.error ??
+                        `${row.kategori} · ${formatRupiah(Math.round(row.harga))} · ${row.unit}`}
+                    </p>
+                  </div>
+                  <span
+                    className={
+                      row.error
+                        ? "shrink-0 rounded-full bg-brick-soft px-2 py-0.5 text-[0.58rem] font-bold text-brick"
+                        : "shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[0.58rem] font-bold text-brand-deep"
+                    }
+                  >
+                    {row.error ? "error" : "baru"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {selesai ? (
+          <p className="rounded-lg bg-brand-soft px-3 py-2 text-xs font-semibold text-brand-deep">
+            {selesai}
+          </p>
+        ) : null}
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose} disabled={saveProduct.isPending}>
+          Batal
+        </Button>
+        <Button
+          type="button"
+          onClick={() => void handleImport()}
+          disabled={!baris || valid.length === 0 || saveProduct.isPending}
+        >
+          {saveProduct.isPending ? (
+            <CircleNotch size={16} className="animate-spin" />
+          ) : null}
+          {progress ?? `Impor ${valid.length} baris`}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 

@@ -15,6 +15,7 @@ import {
   Plus,
   SlidersHorizontal,
   Trash,
+  UploadSimple,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
@@ -64,6 +65,14 @@ import {
   useUpsertKanalPenjualan,
 } from "@/lib/hooks";
 import { dayKey, formatDateLong, formatRupiah } from "@/lib/format";
+import {
+  buildCsv,
+  csvNumber,
+  downloadCsv,
+  parseAktif,
+  parseCsvText,
+  pickField,
+} from "@/lib/csv";
 import type {
   BahanBaku,
   HargaKanalItem,
@@ -170,6 +179,7 @@ function BahanBakuTab({ store }: { store: StoreData }) {
   const [editing, setEditing] = useState<BahanBaku | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BahanBaku | null>(null);
   const [koreksiTarget, setKoreksiTarget] = useState<BahanBaku | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const deleteBahan = useDeleteBahanBaku();
 
   const totalNilai = store.bahanBaku.reduce(
@@ -239,10 +249,16 @@ function BahanBakuTab({ store }: { store: StoreData }) {
               Harga pokok dan stok diperbarui otomatis dari struk Telegram.
             </p>
           </div>
-          <Button type="button" size="sm" onClick={openNew}>
-            <Plus size={14} weight="bold" />
-            Tambah
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button type="button" variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+              <UploadSimple size={14} />
+              Impor CSV
+            </Button>
+            <Button type="button" size="sm" onClick={openNew}>
+              <Plus size={14} weight="bold" />
+              Tambah
+            </Button>
+          </div>
         </header>
 
         {store.bahanBaku.length === 0 ? (
@@ -367,6 +383,14 @@ function BahanBakuTab({ store }: { store: StoreData }) {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="sm:max-w-lg">
+          {importOpen ? (
+            <ImporBahanCsvForm store={store} onClose={() => setImportOpen(false)} />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
@@ -382,6 +406,254 @@ function BahanBakuTab({ store }: { store: StoreData }) {
         onConfirm={() => void handleDelete()}
       />
     </div>
+  );
+}
+
+type BarisImporBahan = {
+  nama: string;
+  kategori: string;
+  satuan: string;
+  satuanBeli: string;
+  isiKemasan: number;
+  hargaPokok: number;
+  stok: number;
+  stokMinimum: number;
+  supplier: string;
+  aktif: boolean;
+  existingId: string | null;
+  error: string | null;
+};
+
+function ImporBahanCsvForm({
+  store,
+  onClose,
+}: {
+  store: StoreData;
+  onClose: () => void;
+}) {
+  const upsertBahan = useUpsertBahanBaku();
+  const [baris, setBaris] = useState<BarisImporBahan[] | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [selesai, setSelesai] = useState<string | null>(null);
+
+  const valid = (baris ?? []).filter((row) => !row.error);
+
+  const handleFile = async (file: File | undefined) => {
+    setParseError(null);
+    setSelesai(null);
+    setBaris(null);
+    if (!file) return;
+    setFileName(file.name);
+
+    try {
+      const parsed = parseCsvText(await file.text());
+      if (!parsed.headers.includes("nama")) {
+        setParseError("Kolom 'nama' tidak ditemukan. Unduh template untuk format yang benar.");
+        return;
+      }
+
+      const existingByNama = new Map(
+        store.bahanBaku.map((item) => [item.name.toLowerCase(), item.id])
+      );
+
+      const hasil: BarisImporBahan[] = parsed.rows.map((row) => {
+        const nama = (pickField(row, ["nama"]) ?? "").trim();
+        const hargaRaw = pickField(row, ["harga_pokok", "hargapokok", "harga"]);
+        const isiRaw = pickField(row, ["isi_kemasan", "isikemasan"]);
+        const stokRaw = pickField(row, ["stok", "stok_tersedia"]);
+        const minRaw = pickField(row, ["stok_minimum", "stokminimum", "minimum"]);
+        const harga = hargaRaw === undefined ? 0 : csvNumber(hargaRaw);
+        const isi = isiRaw === undefined ? 1 : csvNumber(isiRaw);
+        const stok = stokRaw === undefined ? 0 : csvNumber(stokRaw);
+        const min = minRaw === undefined ? 0 : csvNumber(minRaw);
+
+        let error: string | null = null;
+        if (nama.length < 2) error = "Nama minimal 2 karakter.";
+        else if (Number.isNaN(harga) || harga < 0) error = "Harga pokok tidak valid.";
+        else if (Number.isNaN(isi) || isi <= 0) error = "Isi kemasan harus lebih dari nol.";
+        else if (Number.isNaN(stok) || stok < 0) error = "Stok tidak valid.";
+        else if (Number.isNaN(min) || min < 0) error = "Stok minimum tidak valid.";
+
+        return {
+          nama,
+          kategori: (pickField(row, ["kategori"]) ?? "").trim(),
+          satuan: (pickField(row, ["satuan"]) ?? "pcs").trim() || "pcs",
+          satuanBeli: (pickField(row, ["satuan_beli", "satuanbeli"]) ?? "").trim(),
+          isiKemasan: Number.isNaN(isi) ? 1 : isi,
+          hargaPokok: Number.isNaN(harga) ? 0 : harga,
+          stok: Number.isNaN(stok) ? 0 : stok,
+          stokMinimum: Number.isNaN(min) ? 0 : min,
+          supplier: (pickField(row, ["supplier"]) ?? "").trim(),
+          aktif: parseAktif(pickField(row, ["aktif"])),
+          existingId: existingByNama.get(nama.toLowerCase()) ?? null,
+          error,
+        };
+      });
+
+      if (hasil.length === 0) {
+        setParseError("Tidak ada baris data pada file.");
+        return;
+      }
+      setBaris(hasil);
+    } catch {
+      setParseError("File tidak bisa dibaca. Pastikan formatnya CSV teks.");
+    }
+  };
+
+  const handleImport = async () => {
+    if (!baris) return;
+    const gagal: string[] = [];
+    let sukses = 0;
+
+    for (const [index, row] of baris.entries()) {
+      if (row.error) continue;
+      setProgress(`Mengimpor ${index + 1} dari ${baris.length}: ${row.nama}`);
+      try {
+        await upsertBahan.mutateAsync({
+          id: row.existingId ?? undefined,
+          name: row.nama,
+          satuan: row.satuan,
+          hargaPokokPerSatuan: Math.round(row.hargaPokok),
+          stokTersedia: row.existingId ? undefined : row.stok,
+          kategori: row.kategori,
+          satuanBeli: row.satuanBeli,
+          isiKemasan: row.isiKemasan,
+          supplier: row.supplier,
+          aktif: row.aktif,
+          stokMinimum: row.stokMinimum,
+        });
+        sukses++;
+      } catch (err) {
+        gagal.push(`${row.nama}: ${err instanceof Error ? err.message : "gagal"}`);
+      }
+    }
+
+    setProgress(null);
+    setSelesai(
+      `${sukses} baris berhasil${gagal.length > 0 ? `, ${gagal.length} gagal` : ""}.`
+    );
+    if (gagal.length === 0) {
+      toast.success("Impor selesai", { description: `${sukses} bahan dimuat.` });
+      onClose();
+    } else {
+      toast.warning("Impor selesai dengan gagal", {
+        description: gagal.slice(0, 3).join(" · "),
+      });
+    }
+  };
+
+  const handleTemplate = () => {
+    downloadCsv(
+      "template-bahan.csv",
+      buildCsv(
+        ["nama", "kategori", "satuan", "satuan_beli", "isi_kemasan", "harga_pokok", "stok", "stok_minimum", "supplier", "aktif"],
+        [
+          ["Tepung terigu", "Tepung", "kg", "karung", 25, 12000, 50, 5, "Toko Berkah", "ya"],
+          ["Gula pasir", "Gula", "kg", "pack", 5, 15000, 20, 2, "", "ya"],
+        ]
+      )
+    );
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Impor bahan dari CSV</DialogTitle>
+        <DialogDescription>
+          Pratinjau dulu sebelum disimpan. Bahan dengan nama sama akan
+          diperbarui tanpa mengubah stok yang sudah ada.
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="file"
+            accept=".csv,text/csv"
+            className="h-11 max-w-xs"
+            onChange={(event) => void handleFile(event.target.files?.[0])}
+          />
+          <Button type="button" variant="outline" size="sm" onClick={handleTemplate}>
+            <DownloadSimple size={14} />
+            Template
+          </Button>
+        </div>
+        <p className="text-[0.62rem] leading-relaxed text-muted-foreground">
+          Kolom: nama, kategori, satuan, satuan_beli, isi_kemasan, harga_pokok,
+          stok, stok_minimum, supplier, aktif. Pemisah titik koma atau koma;
+          angka desimal gunakan titik.
+        </p>
+
+        {fileName && baris ? (
+          <p className="text-[0.68rem] font-semibold text-foreground">
+            {fileName} · {baris.length} baris ({valid.length} valid)
+          </p>
+        ) : null}
+
+        {parseError ? (
+          <p className="rounded-lg bg-brick-soft px-3 py-2 text-xs font-semibold text-brick">
+            {parseError}
+          </p>
+        ) : null}
+
+        {baris ? (
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-border/60">
+            <div className="divide-y divide-border/60">
+              {baris.map((row, index) => (
+                <div key={index} className="flex items-center gap-2 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-foreground">
+                      {row.nama || "(tanpa nama)"}
+                    </p>
+                    <p className="text-[0.62rem] text-muted-foreground">
+                      {row.error ??
+                        `${row.satuan} · ${formatRupiah(Math.round(row.hargaPokok))} · stok ${formatQty(row.stok)}`}
+                    </p>
+                  </div>
+                  {row.error ? (
+                    <Badge variant="destructive" className="h-4 px-1.5 text-[0.58rem]">
+                      error
+                    </Badge>
+                  ) : row.existingId ? (
+                    <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                      perbarui
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                      baru
+                    </Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {selesai ? (
+          <p className="rounded-lg bg-brand-soft px-3 py-2 text-xs font-semibold text-brand-deep">
+            {selesai}
+          </p>
+        ) : null}
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose} disabled={upsertBahan.isPending}>
+          Batal
+        </Button>
+        <Button
+          type="button"
+          onClick={() => void handleImport()}
+          disabled={!baris || valid.length === 0 || upsertBahan.isPending}
+        >
+          {upsertBahan.isPending ? (
+            <CircleNotch size={16} className="animate-spin" />
+          ) : null}
+          {progress ?? `Impor ${valid.length} baris`}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
