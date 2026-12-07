@@ -5,6 +5,7 @@ import {
   formatStockAlerts,
   handleAssistantCallback,
   handleAssistantText,
+  handlePendingAksiText,
   sendTelegramDocument,
 } from "@/server/telegram-assistant";
 import { runRpc } from "@/server/rpc";
@@ -768,7 +769,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
-    const assistantReply = data ? await handleAssistantCallback(data) : null;
+    const assistantReply = data
+      ? await handleAssistantCallback(data, chatId)
+      : null;
     if (assistantReply) {
       if (assistantReply.document) {
         await sendTelegramDocument(
@@ -809,17 +812,37 @@ export async function POST(request: Request) {
     }
 
     if (command === "/batal") {
-      const cancelled = await prisma.telegramPendingStruk.updateMany({
-        where: { chatId: BigInt(chatId), status: "pending" },
-        data: { status: "cancelled" },
-      });
+      const [cancelledStruk, cancelledAksi] = await Promise.all([
+        prisma.telegramPendingStruk.updateMany({
+          where: { chatId: BigInt(chatId), status: "pending" },
+          data: { status: "cancelled" },
+        }),
+        prisma.telegramPendingAksi.updateMany({
+          where: { chatId: BigInt(chatId), status: "pending" },
+          data: { status: "cancelled" },
+        }),
+      ]);
+      const parts: string[] = [];
+      if (cancelledStruk.count > 0) parts.push("struk yang menunggu konfirmasi");
+      if (cancelledAksi.count > 0) parts.push("aksi (harga/koreksi stok) yang menunggu konfirmasi");
       await sendMessage(
         chatId,
-        cancelled.count > 0
-          ? "❌ Struk yang menunggu konfirmasi dibatalkan."
-          : "Tidak ada struk yang menunggu konfirmasi."
+        parts.length > 0
+          ? `❌ Dibatalkan: ${parts.join(" dan ")}.`
+          : "Tidak ada struk atau aksi Telegram yang menunggu konfirmasi."
       );
       return NextResponse.json({ ok: true });
+    }
+
+    // Teks biasa di tengah alur koreksi stok (angka stok baru / alasan)
+    // didahulukan atas perintah asisten. Perintah yang diawali "/" tetap
+    // diproses normal di bawah.
+    if (!text.startsWith("/")) {
+      const pendingReply = await handlePendingAksiText(text, chatId);
+      if (pendingReply) {
+        await sendMessage(chatId, pendingReply.text, pendingReply.replyMarkup);
+        return NextResponse.json({ ok: true });
+      }
     }
 
     const assistantReply = await handleAssistantText(text, chatId);

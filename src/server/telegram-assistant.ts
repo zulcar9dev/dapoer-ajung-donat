@@ -1,12 +1,14 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { runRpc } from "@/server/rpc";
 
 /**
- * Asisten operasional Telegram (tahap baca).
+ * Asisten operasional Telegram.
  *
- * Modul ini sengaja tidak menulis data. Semua perintah di sini hanya membaca
- * snapshot toko dan menampilkan ringkasan. Penulisan tetap lewat alur struk
- * yang sudah ada dan (nanti) tombol konfirmasi.
+ * Perintah baca hanya membaca snapshot toko. Perintah tulis (terapkan harga,
+ * koreksi stok) hanya membuat usulan aksi di `telegram_pending_aksi`; data
+ * baru ditulis lewat RPC setelah pemilik menekan tombol konfirmasi. Klaim
+ * aksi dilakukan atomik (pending -> processing) agar tidak tertulis ganda.
  */
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? "";
@@ -237,12 +239,16 @@ function buildMenu(snapshot: AssistantSnapshot): AssistantReply {
       "",
       "Pilih perintah:",
       "/hpp <i>nama produk</i> — rincian HPP",
-      "/harga <i>nama produk</i> [margin] — rekomendasi harga",
+      "/harga <i>nama produk</i> [margin] — rekomendasi harga (+ tombol terapkan)",
+      "/terapkan <i>nama produk</i> [margin] — terapkan harga rekomendasi",
       "/stok [nama bahan] — stok bahan",
       "/bahan <i>nama bahan</i> — riwayat harga &amp; mutasi",
+      "/koreksi <i>nama bahan</i> — koreksi stok (wajib alasan)",
       "/ringkasan — rekap hari ini",
       "/ekspor — kirim CSV HPP &amp; margin",
-      "/batal — batalkan struk yang menunggu",
+      "/batal — batalkan struk/aksi yang menunggu",
+      "",
+      "Perubahan harga/stok hanya disimpan setelah Anda menekan tombol konfirmasi.",
       "",
       "Atau kirim <b>foto struk pembelian</b>.",
     ].join("\n"),
@@ -492,7 +498,7 @@ function formatRingkasan(
             .join(", ")}`
         : "",
       pendingDrafts > 0
-        ? `\n📝 ${pendingDrafts} struk menunggu konfirmasi.`
+        ? `\n📝 ${pendingDrafts} hal menunggu konfirmasi.`
         : "",
     ]
       .filter(Boolean)
@@ -544,6 +550,414 @@ function buildExportReply(snapshot: AssistantSnapshot): AssistantReply {
       filename: `hpp-margin-${businessDayKey()}.csv`,
       content: buildMarginCsv(snapshot),
     },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Aksi tulis: usulan pending -> konfirmasi -> tulis via RPC           */
+/* ------------------------------------------------------------------ */
+
+const PENDING_AKSI_EXPIRY_MS = 60 * 60 * 1000;
+
+type TerapkanHargaPayload = {
+  produkId: string;
+  nama: string;
+  hargaSekarang: number;
+  rekomendasiHarga: number;
+  hppRealPerPcs: number;
+  marginPersen: number;
+};
+
+type KoreksiStokPayload = {
+  bahanBakuId: string;
+  nama: string;
+  satuan: string;
+  stokSekarang: number;
+  stokBaru?: number;
+  alasan?: string;
+};
+
+function isPendingAksiExpired(createdAt: Date): boolean {
+  return Date.now() - createdAt.getTime() > PENDING_AKSI_EXPIRY_MS;
+}
+
+function confirmButtons(aksiId: string, confirmLabel: string) {
+  return {
+    inline_keyboard: [
+      [
+        { text: confirmLabel, callback_data: `aksi_ok:${aksiId}` },
+        { text: "❌ Batal", callback_data: `aksi_batal:${aksiId}` },
+      ],
+    ],
+  };
+}
+
+function cancelButton(aksiId: string) {
+  return {
+    inline_keyboard: [
+      [{ text: "❌ Batal", callback_data: `aksi_batal:${aksiId}` }],
+    ],
+  };
+}
+
+async function cancelPendingAksi(
+  chatId: number | string,
+  aksi?: string
+): Promise<void> {
+  await prisma.telegramPendingAksi.updateMany({
+    where: {
+      chatId: BigInt(chatId),
+      status: "pending",
+      ...(aksi ? { aksi } : {}),
+    },
+    data: { status: "cancelled" },
+  });
+}
+
+async function createPendingAksi<T>(
+  chatId: number | string,
+  aksi: string,
+  payload: T
+) {
+  return prisma.telegramPendingAksi.create({
+    data: {
+      chatId: BigInt(chatId),
+      aksi,
+      payload: payload as Prisma.InputJsonValue,
+      status: "pending",
+    },
+  });
+}
+
+async function updatePendingAksiPayload<T>(
+  aksiId: string,
+  payload: T
+): Promise<void> {
+  await prisma.telegramPendingAksi.update({
+    where: { id: aksiId },
+    data: { payload: payload as Prisma.InputJsonValue },
+  });
+}
+
+function parseLocaleNumber(raw: string): number | null {
+  const cleaned = raw.trim().replace(/\s+/g, "");
+  if (!/^[\d.,]+$/.test(cleaned)) return null;
+
+  let normalized: string;
+  if (cleaned.includes(",") && cleaned.includes(".")) {
+    normalized = cleaned.replace(/\./g, "").replace(",", ".");
+  } else if (cleaned.includes(",")) {
+    normalized = cleaned.replace(",", ".");
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+    normalized = cleaned.replace(/\./g, "");
+  } else {
+    normalized = cleaned;
+  }
+
+  const value = Number(normalized);
+  return Number.isFinite(value) ? value : null;
+}
+
+function formatKoreksiKonfirmasi(payload: KoreksiStokPayload): string {
+  const stokBaru = payload.stokBaru ?? payload.stokSekarang;
+  const selisih = stokBaru - payload.stokSekarang;
+  return [
+    "⚠️ <b>Konfirmasi koreksi stok</b>",
+    "",
+    `Bahan: <b>${escapeHtml(payload.nama)}</b>`,
+    `Stok: ${formatQty(payload.stokSekarang)} → <b>${formatQty(stokBaru)} ${payload.satuan}</b> (selisih ${selisih > 0 ? "+" : ""}${formatQty(selisih)})`,
+    `Alasan: ${escapeHtml(payload.alasan ?? "-")}`,
+    "",
+    "Koreksi hanya disimpan setelah tombol ditekan dan akan tercatat di buku mutasi.",
+  ].join("\n");
+}
+
+/**
+ * Jawaban teks biasa saat pemilik sedang berada di tengah alur koreksi stok
+ * (menunggu angka stok baru, lalu alasan). Mengembalikan null bila tidak ada
+ * alur yang aktif, agar webhook bisa melanjutkannya sebagai pesan biasa.
+ */
+export async function handlePendingAksiText(
+  text: string,
+  chatId: number | string
+): Promise<AssistantReply | null> {
+  const row = await prisma.telegramPendingAksi.findFirst({
+    where: {
+      chatId: BigInt(chatId),
+      aksi: "koreksi_stok",
+      status: "pending",
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!row) return null;
+
+  if (isPendingAksiExpired(row.createdAt)) {
+    await prisma.telegramPendingAksi.updateMany({
+      where: { id: row.id, status: "pending" },
+      data: { status: "cancelled" },
+    });
+    return {
+      text: "⌛ Sesi koreksi stok kedaluwarsa (lebih dari 1 jam). Ketik /koreksi untuk memulai lagi.",
+    };
+  }
+
+  const trimmed = text.trim();
+  if (trimmed.toLowerCase() === "batal") {
+    await prisma.telegramPendingAksi.updateMany({
+      where: { id: row.id, status: "pending" },
+      data: { status: "cancelled" },
+    });
+    return { text: "❌ Koreksi stok dibatalkan. Stok tidak berubah." };
+  }
+
+  const payload = row.payload as unknown as KoreksiStokPayload;
+
+  if (payload.stokBaru === undefined) {
+    const value = parseLocaleNumber(trimmed);
+    if (value === null || value < 0) {
+      return {
+        text: `Stok harus berupa angka (nol atau lebih). Ketik stok baru untuk <b>${escapeHtml(
+          payload.nama
+        )}</b>, atau ketik <code>batal</code>.`,
+      };
+    }
+
+    const next: KoreksiStokPayload = { ...payload, stokBaru: value };
+    await updatePendingAksiPayload(row.id, next);
+
+    const selisih = value - payload.stokSekarang;
+    return {
+      text: [
+        `Stok baru: <b>${formatQty(value)} ${payload.satuan}</b> (sekarang ${formatQty(
+          payload.stokSekarang
+        )}, selisih ${selisih > 0 ? "+" : ""}${formatQty(selisih)})`,
+        "",
+        "Sekarang ketik alasannya:",
+        "Contoh: <code>stok opname</code>",
+      ].join("\n"),
+    };
+  }
+
+  if (trimmed.length < 3) {
+    return {
+      text: "Alasan koreksi wajib diisi (minimal 3 karakter). Ketik alasannya, atau ketik <code>batal</code>.",
+    };
+  }
+
+  const next: KoreksiStokPayload = { ...payload, alasan: trimmed };
+  await updatePendingAksiPayload(row.id, next);
+
+  return {
+    text: formatKoreksiKonfirmasi(next),
+    replyMarkup: confirmButtons(row.id, "✅ Simpan koreksi"),
+  };
+}
+
+async function handlePendingAksiCallback(
+  data: string,
+  chatId?: number | string
+): Promise<AssistantReply> {
+  const [prefix, aksiId] = data.split(":");
+  if (!aksiId || chatId === undefined) {
+    return { text: "Aksi ini tidak ditemukan." };
+  }
+
+  const row = await prisma.telegramPendingAksi.findFirst({
+    where: { id: aksiId, chatId: BigInt(chatId) },
+  });
+  if (!row) {
+    return { text: "Aksi ini tidak ditemukan atau sudah kedaluwarsa." };
+  }
+
+  if (prefix === "aksi_batal") {
+    const cancelled = await prisma.telegramPendingAksi.updateMany({
+      where: { id: row.id, status: "pending" },
+      data: { status: "cancelled" },
+    });
+    return {
+      text:
+        cancelled.count > 0
+          ? "❌ Dibatalkan. Tidak ada perubahan yang disimpan."
+          : "Aksi ini sudah diproses.",
+    };
+  }
+
+  if (row.status !== "pending") {
+    return { text: "Aksi ini sudah diproses." };
+  }
+
+  if (isPendingAksiExpired(row.createdAt)) {
+    await prisma.telegramPendingAksi.updateMany({
+      where: { id: row.id, status: "pending" },
+      data: { status: "cancelled" },
+    });
+    return {
+      text: "⌛ Aksi kedaluwarsa (lebih dari 1 jam). Silakan ulangi perintahnya.",
+    };
+  }
+
+  // Klaim atomik: hanya satu tekanan tombol yang boleh menulis.
+  const claimed = await prisma.telegramPendingAksi.updateMany({
+    where: { id: row.id, status: "pending" },
+    data: { status: "processing" },
+  });
+  if (claimed.count === 0) {
+    return { text: "Aksi ini sudah diproses." };
+  }
+
+  const markFailed = async () => {
+    await prisma.telegramPendingAksi.update({
+      where: { id: row.id },
+      data: { status: "failed" },
+    });
+  };
+
+  const ownerId = await resolveOwnerUserId();
+  if (!ownerId) {
+    await markFailed();
+    return { text: "❌ Pemilik toko belum terdaftar di aplikasi." };
+  }
+
+  try {
+    if (row.aksi === "terapkan_harga") {
+      const payload = row.payload as unknown as TerapkanHargaPayload;
+      const result = await runRpc(ownerId, "terapkan_harga_produk", {
+        p_produk_id: payload.produkId,
+        p_harga: payload.rekomendasiHarga,
+        p_sumber: "rekomendasi",
+      });
+      if (!result?.ok) {
+        throw new Error(result?.message ?? "Harga gagal diterapkan.");
+      }
+
+      await prisma.telegramPendingAksi.update({
+        where: { id: row.id },
+        data: { status: "confirmed" },
+      });
+
+      const hargaBaru = Number(
+        (result as Record<string, unknown>).hargaBaru ?? payload.rekomendasiHarga
+      );
+      const marginBaru =
+        hargaBaru > 0
+          ? Math.round(((hargaBaru - payload.hppRealPerPcs) / hargaBaru) * 1000) / 10
+          : 0;
+
+      return {
+        text: [
+          "✅ <b>Harga diterapkan</b>",
+          `${escapeHtml(payload.nama)}: ${rupiah(payload.hargaSekarang)} → <b>${rupiah(hargaBaru)}</b>`,
+          `HPP Real ${rupiah(payload.hppRealPerPcs)} · margin baru ${marginBaru.toLocaleString("id-ID")}%`,
+          "Perubahan tercatat di riwayat harga.",
+        ].join("\n"),
+      };
+    }
+
+    const payload = row.payload as unknown as KoreksiStokPayload;
+    if (payload.stokBaru === undefined || !payload.alasan) {
+      await markFailed();
+      return {
+        text: "Data koreksi belum lengkap. Ulangi dengan /koreksi.",
+      };
+    }
+
+    const result = await runRpc(ownerId, "koreksi_stok_bahan", {
+      p_input: {
+        bahanBakuId: payload.bahanBakuId,
+        stokBaru: payload.stokBaru,
+        alasan: payload.alasan,
+      },
+    });
+    if (!result?.ok) {
+      throw new Error(result?.message ?? "Koreksi stok gagal disimpan.");
+    }
+
+    await prisma.telegramPendingAksi.update({
+      where: { id: row.id },
+      data: { status: "confirmed" },
+    });
+
+    return {
+      text: [
+        "✅ <b>Stok dikoreksi</b>",
+        `${escapeHtml(payload.nama)}: ${formatQty(payload.stokSekarang)} → <b>${formatQty(
+          payload.stokBaru
+        )} ${payload.satuan}</b>`,
+        `Alasan: ${escapeHtml(payload.alasan)}`,
+        "Koreksi tercatat di buku mutasi stok.",
+      ].join("\n"),
+    };
+  } catch (error) {
+    await markFailed();
+    return {
+      text: `❌ Gagal menyimpan perubahan.\n<code>${escapeHtml(
+        error instanceof Error ? error.message : "Kesalahan tidak diketahui"
+      )}</code>`,
+    };
+  }
+}
+
+async function buildHargaReply(
+  ownerId: string,
+  chatId: number | string,
+  snapshot: AssistantSnapshot,
+  rest: string
+): Promise<AssistantReply> {
+  let margin: number | undefined;
+  let productQuery = rest;
+  const marginMatch = rest.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)$/);
+  if (marginMatch) {
+    productQuery = marginMatch[1].trim();
+    margin = Number(marginMatch[2].replace(",", "."));
+  }
+
+  const { match, candidates } = findProduct(snapshot, productQuery);
+  if (!match) {
+    return {
+      text:
+        candidates.length > 1
+          ? [
+              "Produk yang cocok lebih dari satu:",
+              ...candidates.slice(0, 10).map((row) => `• ${escapeHtml(row.name)}`),
+            ].join("\n")
+          : `Produk "${escapeHtml(productQuery)}" tidak ditemukan.`,
+    };
+  }
+
+  const detail = await runRpc(ownerId, "rekomendasi_harga_produk", {
+    p_produk_id: match.id,
+    p_margin_persen: margin ?? null,
+  });
+  if (!detail?.ok) {
+    return { text: `❌ ${escapeHtml(detail?.message ?? "Rekomendasi gagal dihitung.")}` };
+  }
+
+  const detailRecord = detail as Record<string, unknown>;
+  const reply = formatHarga(snapshot, match, detailRecord);
+  const rekomendasiHarga = Number(detailRecord.rekomendasiHarga ?? 0);
+
+  if (rekomendasiHarga <= 0) {
+    return reply;
+  }
+
+  await cancelPendingAksi(chatId, "terapkan_harga");
+  const row = await createPendingAksi<TerapkanHargaPayload>(
+    chatId,
+    "terapkan_harga",
+    {
+      produkId: match.id,
+      nama: match.name,
+      hargaSekarang: Number(detailRecord.hargaSekarang ?? match.price),
+      rekomendasiHarga,
+      hppRealPerPcs: Number(detailRecord.hppRealPerPcs ?? 0),
+      marginPersen: Number(detailRecord.marginPersen ?? 0),
+    }
+  );
+
+  return {
+    ...reply,
+    text: `${reply.text}\n\n<i>Tekan tombol di bawah untuk menerapkan harga ini. Harga tidak berubah sebelum tombol ditekan.</i>`,
+    replyMarkup: confirmButtons(row.id, "✅ Terapkan harga"),
   };
 }
 
@@ -601,42 +1015,16 @@ export async function handleAssistantText(
     return formatHpp(snapshot, match, detail as Record<string, unknown>);
   }
 
-  if (command === "/harga") {
+  if (command === "/harga" || command === "/terapkan") {
     if (!rest) {
       return {
-        text: "Ketik /harga diikuti nama produk.\nContoh: <code>/harga donat 30</code>",
-      };
-    }
-
-    let margin: number | undefined;
-    let productQuery = rest;
-    const marginMatch = rest.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)$/);
-    if (marginMatch) {
-      productQuery = marginMatch[1].trim();
-      margin = Number(marginMatch[2].replace(",", "."));
-    }
-
-    const { match, candidates } = findProduct(snapshot, productQuery);
-    if (!match) {
-      return {
         text:
-          candidates.length > 1
-            ? [
-                "Produk yang cocok lebih dari satu:",
-                ...candidates.slice(0, 10).map((row) => `• ${escapeHtml(row.name)}`),
-              ].join("\n")
-            : `Produk "${escapeHtml(productQuery)}" tidak ditemukan.`,
+          command === "/terapkan"
+            ? "Ketik /terapkan diikuti nama produk.\nContoh: <code>/terapkan donat</code>"
+            : "Ketik /harga diikuti nama produk.\nContoh: <code>/harga donat 30</code>",
       };
     }
-
-    const detail = await runRpc(ownerId, "rekomendasi_harga_produk", {
-      p_produk_id: match.id,
-      p_margin_persen: margin ?? null,
-    });
-    if (!detail?.ok) {
-      return { text: `❌ ${escapeHtml(detail?.message ?? "Rekomendasi gagal dihitung.")}` };
-    }
-    return formatHarga(snapshot, match, detail as Record<string, unknown>);
+    return buildHargaReply(ownerId, chatId, snapshot, rest);
   }
 
   if (command === "/stok") {
@@ -650,11 +1038,70 @@ export async function handleAssistantText(
     return formatBahan(snapshot, rest);
   }
 
+  if (command === "/koreksi") {
+    if (!rest) {
+      return {
+        text: "Ketik /koreksi diikuti nama bahan.\nContoh: <code>/koreksi tepung</code>",
+      };
+    }
+
+    const { match, candidates } = findBahan(snapshot, rest);
+    if (!match) {
+      return {
+        text:
+          candidates.length > 1
+            ? [
+                "Bahan yang cocok lebih dari satu:",
+                ...candidates.slice(0, 10).map((bahan) => `• ${escapeHtml(bahan.name)}`),
+                "",
+                "Ketik nama yang lebih spesifik.",
+              ].join("\n")
+            : `Bahan "${escapeHtml(rest)}" tidak ditemukan.`,
+      };
+    }
+
+    await cancelPendingAksi(chatId, "koreksi_stok");
+    const row = await createPendingAksi<KoreksiStokPayload>(
+      chatId,
+      "koreksi_stok",
+      {
+        bahanBakuId: match.id,
+        nama: match.name,
+        satuan: match.satuan,
+        stokSekarang: match.stokTersedia,
+      }
+    );
+
+    return {
+      text: [
+        `✏️ <b>Koreksi stok ${escapeHtml(match.name)}</b>`,
+        "",
+        `Stok sekarang: <b>${formatQty(match.stokTersedia)} ${match.satuan}</b>`,
+        "",
+        "Ketik stok barunya (angka, boleh desimal dengan koma).",
+        "Contoh: <code>9</code> atau <code>9,5</code>",
+        "",
+        "Ketik <code>batal</code> untuk membatalkan.",
+      ].join("\n"),
+      replyMarkup: cancelButton(row.id),
+    };
+  }
+
   if (command === "/ringkasan") {
-    const pending = await prisma.telegramPendingStruk.count({
-      where: { chatId: BigInt(chatId), status: "pending" },
-    });
-    return formatRingkasan(snapshot, businessDayKey(), "Rekap hari ini", pending);
+    const [pendingStruk, pendingAksi] = await Promise.all([
+      prisma.telegramPendingStruk.count({
+        where: { chatId: BigInt(chatId), status: "pending" },
+      }),
+      prisma.telegramPendingAksi.count({
+        where: { chatId: BigInt(chatId), status: "pending" },
+      }),
+    ]);
+    return formatRingkasan(
+      snapshot,
+      businessDayKey(),
+      "Rekap hari ini",
+      pendingStruk + pendingAksi
+    );
   }
 
   if (command === "/ekspor") {
@@ -667,8 +1114,12 @@ export async function handleAssistantText(
 }
 
 export async function handleAssistantCallback(
-  data: string
+  data: string,
+  chatId?: number | string
 ): Promise<AssistantReply | null> {
+  if (data.startsWith("aksi_ok:") || data.startsWith("aksi_batal:")) {
+    return handlePendingAksiCallback(data, chatId);
+  }
   if (data === "menu_hpp") {
     return { text: "Ketik /hpp diikuti nama produk.\nContoh: <code>/hpp donat</code>" };
   }
@@ -792,14 +1243,19 @@ export async function sendMorningRecap(): Promise<{
     return { ok: false, message: "Data toko belum bisa dimuat." };
   }
 
-  const pending = await prisma.telegramPendingStruk.count({
-    where: { chatId: BigInt(chatId), status: "pending" },
-  });
+  const [pendingStruk, pendingAksi] = await Promise.all([
+    prisma.telegramPendingStruk.count({
+      where: { chatId: BigInt(chatId), status: "pending" },
+    }),
+    prisma.telegramPendingAksi.count({
+      where: { chatId: BigInt(chatId), status: "pending" },
+    }),
+  ]);
   const reply = formatRingkasan(
     snapshot,
     businessDayKey(-1),
     "Rekap kemarin",
-    pending
+    pendingStruk + pendingAksi
   );
   const sent = await sendTelegramMessage(chatId, reply.text, reply.replyMarkup);
   return sent

@@ -482,3 +482,20 @@ model TelegramPendingStruk {
   @@index([status, createdAt(sort: Desc)], map: "telegram_pending_struk_status_idx")
   @@map("telegram_pending_struk")
 }
+
+/// Aksi tulis Telegram (terapkan harga, koreksi stok) yang menunggu konfirmasi.
+/// Perubahan hanya ditulis setelah pemilik menekan tombol konfirmasi; klaim
+/// dilakukan atomik (pending -> processing) agar tidak tertulis ganda.
+model TelegramPendingAksi {
+  id        String   @id @default(uuid()) @db.Uuid
+  chatId    BigInt   @map("chat_id")
+  aksi      String
+  payload   Json     @default("{}")
+  status    String   @default("pending")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([chatId, createdAt(sort: Desc)], map: "telegram_pending_aksi_chat_idx")
+  @@index([status, createdAt(sort: Desc)], map: "telegram_pending_aksi_status_idx")
+  @@map("telegram_pending_aksi")
+}
