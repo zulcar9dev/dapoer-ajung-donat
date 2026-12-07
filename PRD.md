@@ -202,6 +202,13 @@ Bot hanya untuk pemilik toko dan memiliki perilaku berikut:
 - UI berada di tab Harga & Margin seksi "Kanal & Promo": kelola kanal (tambah/ubah/hapus; kanal yang masih dipakai baris produk tidak bisa dihapus), tambah baris produk×kanal, atur diskon/margin/harga manual, dan hapus baris.
 - Asisten Telegram dapat dibaca lewat `/kanal` (daftar kanal) dan `/kanal <nama produk>` (harga per kanal). Perintah tulis `/terapkan` dan `/koreksi` hanya menulis setelah tombol konfirmasi ditekan pada usulan `telegram_pending_aksi` (klaim atomik, kedaluwarsa 1 jam). Rekap pagi dikirim layanan cron Railway terpisah setiap 00:00 UTC (08:00 WITA) ke `POST /api/cron/telegram-recap` dengan Bearer `CRON_SECRET`.
 
+### 5.7.5 Peran tim, audit log, dan POS per kanal
+
+- `store_members.role` berisi `owner`, `admin`, atau `kasir`. Penegakan ada di database: trigger `role_guard` menolak tulisan kasir ke tabel dapur/harga/produk/kanal, dan `reset_demo_data` hanya untuk owner. Admin dapur boleh operasional penuh kecuali reset dan kelola tim.
+- Kelola anggota hanya oleh owner lewat `POST /api/anggota` (undang dengan email+nama+kata sandi sementara dan peran admin/kasir, ubah peran, hapus anggota). UI berada di halaman Lainnya seksi "Tim toko".
+- `audit_log` mencatat insert/update/delete tabel penting (produk, kategori, bahan, resep, pengaturan, produksi, pembelian, kanal, harga kanal, penjualan, pesanan, biaya, anggota) melalui trigger; UPDATE hanya mencatat kolom yang berubah. Setiap baris menyimpan pelaku (`app.user_id`), sumber (`web`/`telegram` lewat `app.audit_sumber`), dan waktu. Snapshot menyediakan 100 entri terakhir; UI di halaman Lainnya seksi "Log audit".
+- POS dapat memilih kanal aktif pada "Sumber penjualan". Bila baris produk×kanal aktif ada, harga satuan memakai harga bayar kanal dari `harga_kanal_internal` (ditolak bila tidak valid); bila tidak ada baris, fallback ke `products.price`. `sales` menyimpan snapshot `kanal_id`, `kanal_nama`, `fee_kanal` (fee% dari total + fee tetap per pcs), dan `diterima`. Pesanan belum memakai kanal.
+
 ### 5.8 Resep dan HPP
 
 - Pemilik memilih produk satuan, lalu menambahkan bahan baku beserta qty per pcs.
@@ -463,6 +470,9 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 27. Harga daftar manual mengabaikan harga daftar rekomendasi, tetapi diskon dan fee tetap dihitung dari harga bayar setelah diskon.
 28. Kanal yang masih dipakai baris produk tidak dapat dihapus; baris produk×kanal yang sama tidak terduplikasi saat disimpan ulang.
 29. Harga kanal tidak mengubah `products.price` maupun POS; mengubah HPP Real, fee, diskon, atau margin langsung tercermin pada hitungan (live).
+30. Kasir tidak dapat menulis bahan baku, pengaturan toko, atau harga (RPC ditolak, baris tidak dibuat); admin dapat menulis data dapur tetapi ditolak saat reset demo; owner dapat melakukan keduanya. Hanya owner yang dapat mengundang/mengubah peran/menghapus anggota.
+31. Perubahan harga produk lewat Telegram tercatat di audit log dengan sumber `telegram` dan nilai `dari`/`ke` yang benar; perubahan lewat web bersumber `web`.
+32. Penjualan POS via kanal GoFood (fee 20% + Rp1.000) untuk 2 Donat ber-harga bayar kanal Rp7.200 menghasilkan total Rp14.400, fee Rp4.880, diterima Rp9.520, dan nama kanal tersimpan pada transaksi.
 
 ## 9. Di luar MVP
 

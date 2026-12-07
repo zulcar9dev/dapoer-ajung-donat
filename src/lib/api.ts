@@ -255,6 +255,7 @@ export const api = {
       p_payment_method: input.paymentMethod,
       p_note: input.note ?? null,
       p_client_request_id: requestId(),
+      p_kanal_id: input.kanalId ?? null,
     });
 
     if (!result.sale) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Basket, CircleNotch, Receipt } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
@@ -11,6 +11,7 @@ import { SaleSuccessDialog } from "@/components/sales/sale-success-dialog";
 import { PaymentMethodPicker } from "@/components/shared/payment-method-picker";
 import { StockConflictDialog } from "@/components/shared/stock-conflict-dialog";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Sheet,
@@ -52,8 +53,32 @@ export default function PenjualanPage() {
   const [successSale, setSuccessSale] = useState<Sale | null>(null);
   const [shortages, setShortages] = useState<StockShortage[]>([]);
   const [conflictOpen, setConflictOpen] = useState(false);
+  const [kanalId, setKanalId] = useState("");
 
-  const products = data?.products ?? [];
+  const kanalAktif = data?.kanalPenjualan.filter((item) => item.aktif) ?? [];
+
+  const kanalHarga = useMemo(() => {
+    const map = new Map<string, number>();
+    if (data && kanalId) {
+      for (const row of data.hargaKanalDashboard) {
+        if (row.kanalId === kanalId && row.aktif && row.valid) {
+          map.set(row.produkId, row.hargaBayar);
+        }
+      }
+    }
+    return map;
+  }, [data, kanalId]);
+
+  const products = useMemo(() => {
+    const base = data?.products ?? [];
+    if (!kanalId || kanalHarga.size === 0) return base;
+    return base.map((product) => {
+      const hargaKanal = kanalHarga.get(product.id);
+      return hargaKanal !== undefined
+        ? { ...product, price: hargaKanal }
+        : product;
+    });
+  }, [data, kanalId, kanalHarga]);
   const total = cartSubtotal(products, lines);
   const itemCount = cartItemCount(lines);
 
@@ -102,6 +127,7 @@ export default function PenjualanPage() {
           quantity: line.quantity,
         })),
         paymentMethod,
+        kanalId: kanalId || null,
       });
 
       setSuccessSale(result.sale);
@@ -234,6 +260,32 @@ export default function PenjualanPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
           <div className="flex flex-col gap-4">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="pos-kanal">Sumber penjualan</Label>
+                <select
+                  id="pos-kanal"
+                  value={kanalId}
+                  onChange={(event) => setKanalId(event.target.value)}
+                  className="h-11 w-full rounded-lg border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+                >
+                  <option value="">Langsung (harga normal)</option>
+                  {kanalAktif.map((kanal) => (
+                    <option key={kanal.id} value={kanal.id}>
+                      {kanal.nama} — fee {kanal.feePersen}%
+                      {kanal.feeTetap > 0
+                        ? ` + Rp ${kanal.feeTetap.toLocaleString("id-ID")}`
+                        : ""}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[0.62rem] leading-relaxed text-muted-foreground">
+                  {kanalId
+                    ? "Produk dengan baris kanal memakai harga bayar kanal; sisanya harga normal. Fee kanal tercatat otomatis."
+                    : "Pilih kanal bila transaksi berasal dari marketplace/agen. Harga kanal diatur di Dapur → Harga & Margin."}
+                </p>
+              </div>
+            </div>
             <ProductPicker
               products={products}
               stocks={data.stocks}

@@ -61,6 +61,10 @@ export type Sale = {
   status: "completed" | "cancelled";
   cancelledAt?: string;
   note?: string;
+  kanalId?: ID | null;
+  kanalNama?: string | null;
+  feeKanal?: number;
+  diterima?: number;
 };
 
 export type OrderStatus = "new" | "ready" | "completed" | "cancelled";
@@ -393,6 +397,7 @@ export type SaleInput = {
   items: LineInput[];
   paymentMethod: PaymentMethod;
   note?: string;
+  kanalId?: ID | null;
 };
 
 export type OrderInput = {

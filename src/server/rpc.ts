@@ -35,12 +35,13 @@ const specs: Record<string, RpcSpec> = {
     params: () => [],
   },
   create_sale: {
-    sql: "select public.create_sale($1::jsonb, $2::text, $3::text, $4::uuid) as result",
+    sql: "select public.create_sale($1::jsonb, $2::text, $3::text, $4::uuid, $5::uuid) as result",
     params: (a) => [
       JSON.stringify(a.p_items ?? []),
       a.p_payment_method ?? null,
       a.p_note ?? null,
       a.p_client_request_id ?? null,
+      a.p_kanal_id ?? null,
     ],
   },
   cancel_sale: {

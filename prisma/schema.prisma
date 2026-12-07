@@ -133,6 +133,10 @@ model Sale {
   cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(6)
   clientRequestId String?   @map("client_request_id") @db.Uuid
   createdBy       String?   @map("created_by") @db.Uuid
+  kanalId         String?   @map("kanal_id") @db.Uuid
+  kanalNama       String?   @map("kanal_nama")
+  feeKanal        Int       @default(0) @map("fee_kanal")
+  diterima        Int?
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@unique([id, storeId])

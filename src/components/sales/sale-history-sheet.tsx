@@ -150,6 +150,7 @@ export function SaleHistorySheet({
                         {formatDateCompact(sale.at)} · {formatTime(sale.at)} ·{" "}
                         {sale.items.reduce((total, item) => total + item.quantity, 0)}{" "}
                         item · {paymentMethodLabel[sale.paymentMethod]}
+                        {sale.kanalNama ? ` · ${sale.kanalNama}` : ""}
                       </p>
                     </div>
                     <p className="money shrink-0 text-xs font-extrabold text-foreground">
