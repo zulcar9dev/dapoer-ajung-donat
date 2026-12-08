@@ -99,6 +99,7 @@ type SnapshotHargaKanal = {
   diterima: number;
   marginPersen: number | null;
   valid: boolean;
+  aktif: boolean;
 };
 
 export type AssistantSnapshot = {
@@ -146,7 +147,7 @@ export function rupiah(value: number): string {
   return `Rp ${Math.round(value).toLocaleString("id-ID")}`;
 }
 
-function formatQty(value: number): string {
+export function formatQty(value: number): string {
   return String(Math.round(value * 1000) / 1000).replace(".", ",");
 }
 
@@ -178,13 +179,13 @@ function businessDayKeyOf(value: string): string {
   }).format(new Date(value));
 }
 
-async function loadSnapshot(userId: string): Promise<AssistantSnapshot | null> {
+export async function loadSnapshot(userId: string): Promise<AssistantSnapshot | null> {
   const result = await runRpc(userId, "get_store_snapshot", {});
   if (!result?.ok || !result.store) return null;
   return result.store as unknown as AssistantSnapshot;
 }
 
-function findProduct(snapshot: AssistantSnapshot, query: string) {
+export function findProduct(snapshot: AssistantSnapshot, query: string) {
   const needle = query.trim().toLowerCase();
   if (!needle) return { match: null, candidates: [] as SnapshotProduct[] };
 
@@ -202,7 +203,7 @@ function findProduct(snapshot: AssistantSnapshot, query: string) {
   };
 }
 
-function findBahan(snapshot: AssistantSnapshot, query: string) {
+export function findBahan(snapshot: AssistantSnapshot, query: string) {
   const needle = query.trim().toLowerCase();
   if (!needle) return { match: null, candidates: [] as SnapshotBahan[] };
 
@@ -274,6 +275,7 @@ function buildMenu(snapshot: AssistantSnapshot): AssistantReply {
       "/ekspor — kirim CSV HPP &amp; margin",
       "/kanal <i>nama produk</i> — harga per kanal",
       "/batal — batalkan struk/aksi yang menunggu",
+      "Atau tanya biasa, contoh: <i>\"stok tepung berapa?\"</i>",
       "",
       "Perubahan harga/stok hanya disimpan setelah Anda menekan tombol konfirmasi.",
       "",
@@ -649,7 +651,7 @@ function buildExportReply(snapshot: AssistantSnapshot): AssistantReply {
 
 const PENDING_AKSI_EXPIRY_MS = 60 * 60 * 1000;
 
-type TerapkanHargaPayload = {
+export type TerapkanHargaPayload = {
   produkId: string;
   nama: string;
   hargaSekarang: number;
@@ -658,7 +660,7 @@ type TerapkanHargaPayload = {
   marginPersen: number;
 };
 
-type KoreksiStokPayload = {
+export type KoreksiStokPayload = {
   bahanBakuId: string;
   nama: string;
   satuan: string;
@@ -671,7 +673,7 @@ function isPendingAksiExpired(createdAt: Date): boolean {
   return Date.now() - createdAt.getTime() > PENDING_AKSI_EXPIRY_MS;
 }
 
-function confirmButtons(aksiId: string, confirmLabel: string) {
+export function confirmButtons(aksiId: string, confirmLabel: string) {
   return {
     inline_keyboard: [
       [
@@ -682,7 +684,7 @@ function confirmButtons(aksiId: string, confirmLabel: string) {
   };
 }
 
-function cancelButton(aksiId: string) {
+export function cancelButton(aksiId: string) {
   return {
     inline_keyboard: [
       [{ text: "❌ Batal", callback_data: `aksi_batal:${aksiId}` }],
@@ -690,7 +692,7 @@ function cancelButton(aksiId: string) {
   };
 }
 
-async function cancelPendingAksi(
+export async function cancelPendingAksi(
   chatId: number | string,
   aksi?: string
 ): Promise<void> {
@@ -704,7 +706,7 @@ async function cancelPendingAksi(
   });
 }
 
-async function createPendingAksi<T>(
+export async function createPendingAksi<T>(
   chatId: number | string,
   aksi: string,
   payload: T
@@ -748,7 +750,7 @@ function parseLocaleNumber(raw: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function formatKoreksiKonfirmasi(payload: KoreksiStokPayload): string {
+export function formatKoreksiKonfirmasi(payload: KoreksiStokPayload): string {
   const stokBaru = payload.stokBaru ?? payload.stokSekarang;
   const selisih = stokBaru - payload.stokSekarang;
   return [
@@ -940,6 +942,66 @@ async function handlePendingAksiCallback(
           `HPP Real ${rupiah(payload.hppRealPerPcs)} · margin baru ${marginBaru.toLocaleString("id-ID")}%`,
           "Perubahan tercatat di riwayat harga.",
         ].join("\n"),
+      };
+    }
+
+    if (row.aksi === "catat_pesanan") {
+      const payload = row.payload as unknown as {
+        pelanggan: string;
+        telepon: string;
+        scheduledAt: string;
+        fulfillment: "pickup" | "delivery";
+        address: string;
+        items: Array<{ produkId: string; nama: string; quantity: number }>;
+        kanalId: string | null;
+        kanalNama: string | null;
+      };
+
+      const result = await runRpc(ownerId, "create_order", {
+        p_input: {
+          customerName: payload.pelanggan,
+          customerPhone: payload.telepon ?? "",
+          scheduledAt: payload.scheduledAt,
+          fulfillment: payload.fulfillment,
+          address: payload.address ?? "",
+          shippingCharged: 0,
+          courierCost: 0,
+          notes: "Dari chat Telegram",
+          items: payload.items.map((item) => ({
+            productId: item.produkId,
+            quantity: item.quantity,
+          })),
+          kanalId: payload.kanalId ?? null,
+        },
+        p_client_request_id: row.id,
+      }, { sumber: "telegram" });
+      if (!result?.ok) {
+        throw new Error(result?.message ?? "Pesanan gagal disimpan.");
+      }
+
+      await prisma.telegramPendingAksi.update({
+        where: { id: row.id },
+        data: { status: "confirmed" },
+      });
+
+      const orderCode = String(
+        (result as Record<string, unknown>).order
+          ? ((result as Record<string, Record<string, unknown>>).order?.code ?? "")
+          : ""
+      );
+      const itemLabel = payload.items
+        .map((item) => `${item.quantity} × ${escapeHtml(item.nama)}`)
+        .join(", ");
+
+      return {
+        text: [
+          "✅ <b>Pesanan disimpan</b>",
+          `${orderCode ? `Kode ${escapeHtml(orderCode)} · ` : ""}${escapeHtml(payload.pelanggan)}: ${itemLabel}`,
+          payload.kanalNama ? `Kanal: ${escapeHtml(payload.kanalNama)}` : "",
+          "Stok produk sudah dialokasikan untuk pesanan ini.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
       };
     }
 

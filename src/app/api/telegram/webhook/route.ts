@@ -8,6 +8,7 @@ import {
   handlePendingAksiText,
   sendTelegramDocument,
 } from "@/server/telegram-assistant";
+import { handleNaturalChat } from "@/server/telegram-natural";
 import { runRpc } from "@/server/rpc";
 
 /**
@@ -841,6 +842,25 @@ export async function POST(request: Request) {
       const pendingReply = await handlePendingAksiText(text, chatId);
       if (pendingReply) {
         await sendMessage(chatId, pendingReply.text, pendingReply.replyMarkup);
+        return NextResponse.json({ ok: true });
+      }
+    }
+
+    // Chat biasa: tanya data toko / catat pesanan / tanya umum.
+    // Perintah yang diawali "/" tidak masuk sini.
+    if (!text.startsWith("/")) {
+      const naturalReply = await handleNaturalChat(text, chatId);
+      if (naturalReply) {
+        if (naturalReply.document) {
+          await sendTelegramDocument(
+            chatId,
+            naturalReply.document.filename,
+            naturalReply.document.content,
+            naturalReply.text
+          );
+        } else {
+          await sendMessage(chatId, naturalReply.text, naturalReply.replyMarkup);
+        }
         return NextResponse.json({ ok: true });
       }
     }
