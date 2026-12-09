@@ -39,6 +39,7 @@ export type IntentKind =
   | "cek_kanal"
   | "ekspor"
   | "catat_pesanan"
+  | "catat_bahan"
   | "tanya_umum"
   | "tidak_tahu";
 
@@ -405,6 +406,161 @@ export function extractTelepon(text: string): string | undefined {
   return match?.[0];
 }
 
+/* ------------------------------------------------------------------ */
+/* Parser daftar bahan dari teks (bukan foto struk)                    */
+/* ------------------------------------------------------------------ */
+
+export type ParsedBahanItem = {
+  namaBahan: string;
+  qtyMentah: number;
+  satuanMentah: string;
+  qtyDasar: number;
+  satuanDasar: string;
+  hargaPerDasar: number;
+  totalHarga: number;
+  existing: boolean;
+};
+
+export type DaftarBahanParse = {
+  items: ParsedBahanItem[];
+  errors: Array<{ baris: string; alasan: string }>;
+};
+
+type CatatBahanPayload = {
+  items: Array<{
+    namaBahan: string;
+    qty: number;
+    satuan: string;
+    hargaSatuan: number;
+    totalHarga: number;
+    existing: boolean;
+  }>;
+  errors: Array<{ baris: string; alasan: string }>;
+};
+
+const UNIT_MAP: Record<string, { dasar: string; konversi: number }> = {
+  gram: { dasar: "kg", konversi: 0.001 },
+  gr: { dasar: "kg", konversi: 0.001 },
+  g: { dasar: "kg", konversi: 0.001 },
+  kg: { dasar: "kg", konversi: 1 },
+  ml: { dasar: "liter", konversi: 0.001 },
+  liter: { dasar: "liter", konversi: 1 },
+  ltr: { dasar: "liter", konversi: 1 },
+  l: { dasar: "liter", konversi: 1 },
+  pcs: { dasar: "pcs", konversi: 1 },
+  butir: { dasar: "pcs", konversi: 1 },
+  biji: { dasar: "pcs", konversi: 1 },
+  pack: { dasar: "pcs", konversi: 1 },
+  bungkus: { dasar: "pcs", konversi: 1 },
+};
+
+function parseAngkaID(raw: string): number {
+  const s = raw.trim();
+  if (s.includes(",")) return Number(s.replace(/\./g, "").replace(",", "."));
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ""));
+  return Number(s);
+}
+
+/**
+ * Urai daftar bahan berbentuk baris:
+ *   "1 Tepung terigu 1.000 gram Rp17.200/kg Rp17.200"
+ *   "2 Gula pasir 150 gram Rp17.500/kg Rp2.625"
+ *   "Telur ayam 2 butir Rp2.800/butir Rp5.600"
+ * Harga per satuan dasar dihitung dari harga per satuan pada baris, atau
+ * dari total baris dibagi jumlah dasar bila harga per satuan tidak ada.
+ */
+export function parseDaftarBahan(
+  text: string,
+  namaExisting: Set<string> = new Set()
+): DaftarBahanParse {
+  const items: ParsedBahanItem[] = [];
+  const errors: DaftarBahanParse["errors"] = [];
+
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    const stripped = line.replace(/^\d+\s*[\.)]\s*/, "");
+    const lower = stripped.toLowerCase();
+
+    if (/^(catat|simpan|tambah|masukkan|input|berikut|daftar)\b/.test(lower) && !/\brp\b/.test(lower)) {
+      continue;
+    }
+    if (/nama.*jumlah|bahan.*jumlah.*harga/.test(lower) && !/\d/.test(stripped)) {
+      continue;
+    }
+
+    const qtyMatch = stripped.match(
+      /^(.*?)(\d{1,3}(?:\.\d{3})*(?:,\d+)?|\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g|ml|liter|ltr|pcs|butir|biji|pack|bungkus)\b/i
+    );
+    if (!qtyMatch) {
+      if (/\d/.test(stripped) || /\brp\b/i.test(stripped)) {
+        errors.push({ baris: line, alasan: "format jumlah/satuan tidak terbaca" });
+      }
+      continue;
+    }
+
+    const nama = qtyMatch[1]
+      .trim()
+      .replace(/^\d+\s+/, "")
+      .replace(/\s+/g, " ")
+      .replace(/[:\-–—]+$/, "")
+      .trim();
+    const qtyMentah = parseAngkaID(qtyMatch[2]);
+    const satuanMentah = qtyMatch[3].toLowerCase();
+    const unitInfo = UNIT_MAP[satuanMentah];
+
+    const rpAmounts = [...stripped.matchAll(/Rp\s*([\d.,]+)/gi)].map((m) =>
+      parseAngkaID(m[1])
+    );
+    const perUnitMatch = stripped.match(
+      /Rp\s*([\d.,]+)\s*\/\s*(?:([\d.,]+)\s*)?(kg|gram|gr|g|ml|liter|ltr|l|pcs|butir|biji)\b/i
+    );
+
+    if (!unitInfo || nama.length < 2 || !(qtyMentah > 0)) {
+      errors.push({ baris: line, alasan: "nama atau jumlah tidak valid" });
+      continue;
+    }
+
+    const qtyDasar = qtyMentah * unitInfo.konversi;
+    let hargaPerDasar: number | null = null;
+
+    if (perUnitMatch) {
+      const harga = parseAngkaID(perUnitMatch[1]);
+      const denomQty = perUnitMatch[2] ? parseAngkaID(perUnitMatch[2]) : 1;
+      const denomUnit = (perUnitMatch[3] ?? satuanMentah).toLowerCase();
+      const denomInfo = UNIT_MAP[denomUnit];
+      if (denomInfo && denomInfo.dasar === unitInfo.dasar) {
+        const denomDasar = denomQty * denomInfo.konversi;
+        if (denomDasar > 0) hargaPerDasar = harga / denomDasar;
+      }
+    }
+
+    if (hargaPerDasar === null && rpAmounts.length > 0) {
+      const total = rpAmounts[rpAmounts.length - 1];
+      if (qtyDasar > 0) hargaPerDasar = total / qtyDasar;
+    }
+
+    if (hargaPerDasar === null || !Number.isFinite(hargaPerDasar) || hargaPerDasar < 0) {
+      errors.push({ baris: line, alasan: "harga tidak ditemukan" });
+      continue;
+    }
+
+    items.push({
+      namaBahan: nama,
+      qtyMentah,
+      satuanMentah,
+      qtyDasar,
+      satuanDasar: unitInfo.dasar,
+      hargaPerDasar,
+      totalHarga: Math.round(hargaPerDasar * qtyDasar),
+      existing: namaExisting.has(nama.toLowerCase()),
+    });
+  }
+
+  return { items, errors };
+}
+
 function templateJawabanUmum(
   t: string,
   snapshot: AssistantSnapshot
@@ -466,6 +622,15 @@ export function matchIntentLocal(
   const templateUmum = templateJawabanUmum(t, snapshot);
   if (templateUmum) {
     return { intent: "tanya_umum", jawaban: templateUmum };
+  }
+
+  const punyaDaftarBahan =
+    text.includes("\n") && parseDaftarBahan(text).items.length >= 1;
+  if (
+    /(catat|simpan|tambah|masukkan|input|catatkan).{0,40}bahan/.test(t) ||
+    punyaDaftarBahan
+  ) {
+    return { intent: "catat_bahan" };
   }
 
   const orderVerb =
@@ -555,6 +720,7 @@ const INTENT_VALUES: IntentKind[] = [
   "cek_kanal",
   "ekspor",
   "catat_pesanan",
+  "catat_bahan",
   "tanya_umum",
   "tidak_tahu",
 ];
@@ -943,6 +1109,99 @@ function resolveKanal(
   );
 }
 
+const BATASAN_PALSU =
+  /(hanya dapat|hanya bisa|saya hanya|tidak dapat mengelola|bukan bagian (dari|sistem)|di luar kemampuan|sebagai (sebuah )?ai\b|tidak memiliki akses|tidak bisa mencatat)/i;
+
+async function handleCatatBahan(
+  snapshot: AssistantSnapshot,
+  chatId: number | string,
+  rawText: string
+): Promise<AssistantReply> {
+  const existingNames = new Set(
+    snapshot.bahanBaku.map((item) => item.name.toLowerCase())
+  );
+  const parsedList = parseDaftarBahan(rawText, existingNames);
+
+  if (parsedList.items.length === 0) {
+    return {
+      text: [
+        "Belum ada baris bahan yang terbaca dari pesan itu.",
+        parsedList.errors.length > 0
+          ? `\nBaris yang dilewati:\n${parsedList.errors
+              .slice(0, 5)
+              .map((err) => `• ${escapeHtml(err.baris.slice(0, 80))} — ${escapeHtml(err.alasan)}`)
+              .join("\n")}`
+          : "",
+        "",
+        "Tulis seperti ini (satu bahan per baris):",
+        "<code>1 Tepung terigu 1.000 gram Rp17.200/kg</code>",
+        "<code>2 Gula pasir 150 gram Rp17.500/kg</code>",
+        "<code>3 Telur ayam 2 butir Rp2.800/butir</code>",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    };
+  }
+
+  const payload: CatatBahanPayload = {
+    items: parsedList.items.map((item) => ({
+      namaBahan: item.namaBahan,
+      qty: Math.round(item.qtyDasar * 1000) / 1000,
+      satuan: item.satuanDasar,
+      hargaSatuan: Math.round(item.hargaPerDasar),
+      totalHarga: item.totalHarga,
+      existing: item.existing,
+    })),
+    errors: parsedList.errors,
+  };
+
+  await cancelPendingAksi(chatId, "catat_bahan");
+  const row = await createPendingAksi<CatatBahanPayload>(
+    chatId,
+    "catat_bahan",
+    payload
+  );
+
+  const total = payload.items.reduce((sum, item) => sum + item.totalHarga, 0);
+
+  return {
+    text: [
+      "🧾 <b>Catat bahan baku</b>",
+      "",
+      ...payload.items
+        .slice(0, 15)
+        .map(
+          (item) =>
+            `• ${escapeHtml(item.namaBahan)} — ${formatQty(item.qty)} ${item.satuan} × ${rupiah(
+              item.hargaSatuan
+            )} = ${rupiah(item.totalHarga)} ${item.existing ? "(perbarui)" : "(baru)"}`
+        ),
+      payload.items.length > 15
+        ? `• … dan ${payload.items.length - 15} bahan lain`
+        : "",
+      payload.errors.length > 0
+        ? `\n⚠️ Dilewati (${payload.errors.length} baris):\n${payload.errors
+            .slice(0, 5)
+            .map((err) => `• ${escapeHtml(err.baris.slice(0, 80))} — ${escapeHtml(err.alasan)}`)
+            .join("\n")}`
+        : "",
+      "",
+      `Total pembelian: <b>${rupiah(total)}</b>`,
+      "Stok akan bertambah sesuai jumlah di atas bila disimpan.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    replyMarkup: {
+      inline_keyboard: [
+        [
+          { text: "✅ Simpan pembelian", callback_data: `aksi_ok:${row.id}` },
+          { text: "❌ Batal", callback_data: `aksi_batal:${row.id}` },
+        ],
+      ],
+    },
+  };
+}
+
 async function handleCatatPesanan(
   parsed: ParsedIntent,
   snapshot: AssistantSnapshot,
@@ -1282,12 +1541,26 @@ export async function handleNaturalChat(
       return handleKoreksiNatural(parsed, snapshot, chatId);
     case "catat_pesanan":
       return handleCatatPesanan(parsed, snapshot, chatId, trimmed);
+    case "catat_bahan":
+      return handleCatatBahan(snapshot, chatId, trimmed);
     case "tanya_umum": {
       const jawaban = parsed.jawaban?.trim();
-      if (!jawaban) {
+      if (!jawaban || BATASAN_PALSU.test(jawaban)) {
         const template = templateJawabanUmum(normalizeText(trimmed), snapshot);
-        if (template) return { text: escapeHtml(template) };
-        return handleAssistantText("/menu", chatId);
+        if (template && !BATASAN_PALSU.test(template)) {
+          return { text: escapeHtml(template) };
+        }
+        const menu = await handleAssistantText("/menu", chatId);
+        return {
+          text: [
+            "Saya bisa mencatat bahan dari daftar teks, cek stok, modal, harga, rekap, dan pesanan.",
+            "",
+            menu?.text ?? "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          replyMarkup: menu?.replyMarkup,
+        };
       }
       return { text: escapeHtml(jawaban) };
     }

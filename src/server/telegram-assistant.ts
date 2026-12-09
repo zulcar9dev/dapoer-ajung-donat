@@ -278,6 +278,7 @@ function buildMenu(snapshot: AssistantSnapshot): AssistantReply {
       "/kanal <i>nama produk</i> — harga per kanal",
       "/batal — batalkan struk/aksi yang menunggu",
       "Atau tanya biasa, contoh: <i>\"stok tepung berapa?\"</i>",
+      "Atau catat bahan: kirim daftar seperti <i>\"1 Tepung terigu 1.000 gram Rp17.200/kg\"</i>",
       "Atau catat: <i>\"catat pesanan Bu Rina, 10 donat, besok jam 3 sore\"</i>",
       "",
       "Perubahan harga/stok hanya disimpan setelah Anda menekan tombol konfirmasi.",
@@ -1005,6 +1006,55 @@ async function handlePendingAksiCallback(
         ]
           .filter(Boolean)
           .join("\n"),
+      };
+    }
+
+    if (row.aksi === "catat_bahan") {
+      const payload = row.payload as unknown as {
+        items: Array<{
+          namaBahan: string;
+          qty: number;
+          satuan: string;
+          hargaSatuan: number;
+          totalHarga: number;
+        }>;
+      };
+
+      const result = await runRpc(ownerId, "create_pembelian_bahan", {
+        p_input: {
+          tanggal: businessDayKey(),
+          catatan: "Dari chat Telegram",
+          sumber: "telegram",
+          items: payload.items.map((item) => ({
+            namaBahan: item.namaBahan,
+            qty: item.qty,
+            satuan: item.satuan,
+            hargaSatuan: item.hargaSatuan,
+          })),
+        },
+        p_client_request_id: row.id,
+      }, { sumber: "telegram" });
+      if (!result?.ok) {
+        throw new Error(result?.message ?? "Bahan gagal disimpan.");
+      }
+
+      await prisma.telegramPendingAksi.update({
+        where: { id: row.id },
+        data: { status: "confirmed" },
+      });
+
+      const totalHarga = payload.items.reduce(
+        (sum, item) => sum + item.totalHarga,
+        0
+      );
+
+      return {
+        text: [
+          "✅ <b>Bahan baku tersimpan</b>",
+          `${payload.items.length} bahan masuk pembelian tanggal ${businessDayKey()}.`,
+          `Total: <b>${rupiah(totalHarga)}</b>`,
+          "Stok dan harga pokok sudah diperbarui.",
+        ].join("\n"),
       };
     }
 
