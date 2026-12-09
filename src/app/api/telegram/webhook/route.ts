@@ -701,6 +701,45 @@ async function processStruk(
 }
 
 // ---------------------------------------------------------------------------
+// Pemrosesan chat biasa (setelah respons webhook dikirim)
+// ---------------------------------------------------------------------------
+
+async function processNaturalChatMessage(
+  chatId: number,
+  text: string,
+  loadingMessageId?: number
+): Promise<void> {
+  try {
+    const reply = await handleNaturalChat(text, chatId);
+    if (reply) {
+      if (reply.document) {
+        await sendTelegramDocument(
+          chatId,
+          reply.document.filename,
+          reply.document.content,
+          reply.text
+        );
+      } else {
+        await sendMessage(chatId, reply.text, reply.replyMarkup);
+      }
+    }
+  } catch (error) {
+    console.error("[telegram-natural] gagal memproses chat:", error);
+    await sendMessage(
+      chatId,
+      "Maaf, saya lagi ada kendala sebentar. Coba lagi ya — atau ketik /menu untuk melihat perintah yang tersedia."
+    );
+  } finally {
+    if (loadingMessageId) {
+      await tg("deleteMessage", {
+        chat_id: chatId,
+        message_id: loadingMessageId,
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Handler
 // ---------------------------------------------------------------------------
 
@@ -846,23 +885,19 @@ export async function POST(request: Request) {
       }
     }
 
-    // Chat biasa: tanya data toko / catat pesanan / tanya umum.
-    // Perintah yang diawali "/" tidak masuk sini.
+    // Chat biasa diproses setelah respons 200 (pola sama seperti foto struk)
+    // agar panggilan AI yang lambat tidak membuat webhook timeout.
     if (!text.startsWith("/")) {
-      const naturalReply = await handleNaturalChat(text, chatId);
-      if (naturalReply) {
-        if (naturalReply.document) {
-          await sendTelegramDocument(
-            chatId,
-            naturalReply.document.filename,
-            naturalReply.document.content,
-            naturalReply.text
-          );
-        } else {
-          await sendMessage(chatId, naturalReply.text, naturalReply.replyMarkup);
-        }
-        return NextResponse.json({ ok: true });
-      }
+      const loading = await sendMessage(
+        chatId,
+        "⏳ Sebentar ya, saya pahami dulu..."
+      );
+      const loadingMessageId =
+        loading?.ok && loading.result && typeof loading.result === "object"
+          ? (loading.result as { message_id?: number }).message_id
+          : undefined;
+      after(() => processNaturalChatMessage(chatId, text, loadingMessageId));
+      return NextResponse.json({ ok: true, queued: true });
     }
 
     const assistantReply = await handleAssistantText(text, chatId);

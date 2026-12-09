@@ -18,6 +18,7 @@ type SnapshotProduct = {
   id: string;
   name: string;
   type: string;
+  unit: string;
   price: number;
   active: boolean;
 };
@@ -105,6 +106,7 @@ type SnapshotHargaKanal = {
 export type AssistantSnapshot = {
   storeName: string;
   products: SnapshotProduct[];
+  stocks: Record<string, number>;
   bahanBaku: SnapshotBahan[];
   marginDashboard: SnapshotMargin[];
   sales: SnapshotSale[];
@@ -276,6 +278,7 @@ function buildMenu(snapshot: AssistantSnapshot): AssistantReply {
       "/kanal <i>nama produk</i> — harga per kanal",
       "/batal — batalkan struk/aksi yang menunggu",
       "Atau tanya biasa, contoh: <i>\"stok tepung berapa?\"</i>",
+      "Atau catat: <i>\"catat pesanan Bu Rina, 10 donat, besok jam 3 sore\"</i>",
       "",
       "Perubahan harga/stok hanya disimpan setelah Anda menekan tombol konfirmasi.",
       "",

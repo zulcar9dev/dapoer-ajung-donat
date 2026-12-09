@@ -210,6 +210,7 @@ Bot hanya untuk pemilik toko dan memiliki perilaku berikut:
 - POS dapat memilih kanal aktif pada "Sumber penjualan". Bila baris produk×kanal aktif ada, harga satuan memakai harga bayar kanal dari `harga_kanal_internal` (ditolak bila tidak valid); bila tidak ada baris, fallback ke `products.price`. `sales` menyimpan snapshot `kanal_id`, `kanal_nama`, `fee_kanal` (fee% dari total + fee tetap per pcs), dan `diterima`. Hal yang sama berlaku untuk pesanan (`orders` menyimpan snapshot yang sama; fee dihitung dari subtotal produk).
 - Resep per produk dapat ber-mode `pcs` atau `batch` (`products.resep_mode`, `batch_yield` = hasil pcs per batch). Baris resep bertipe `bahan` atau `produk` (sub-resep): qty selalu basis mode (per pcs/per batch), HPP per pcs membagi qty dengan yield, dan komponen memakai HPP Real-nya sendiri. Siklus sub-resep dan komponen diri sendiri ditolak. Produksi memotong bahan sesuai qty×hasil/yield dan memotong stok produk komponen (`stock_balances` + mutasi `manual`).
 - Impor CSV tersedia untuk bahan baku (Dapur) dan produk satuan (halaman Produk) dengan pratinjau validasi per baris dan unduhan template. Bahan dengan nama sama diperbarui tanpa mengubah stok; produk dengan nama sama dilewati; paket tidak dapat diimpor.
+- Chat biasa di bot Telegram diproses berlapis: draf pesanan yang menunggu isian → pencocok lokal Bahasa Indonesia (sinonim, angka kata, parser tanggal/jam relatif WITA, pencocokan nama katalog berskor) → klasifikasi AI yang **digabung** dengan hasil lokal bila masih kurang. AI memakai rantai model teks (env `OPENROUTER_MODEL_TEXT`/`OPENROUTER_MODEL`, lalu `openrouter/free`) dengan timeout dan validasi skema ketat; kegagalan AI tidak menghentikan balasan. Webhook membalas cepat dan memproses chat biasa lewat `after()` seperti foto struk, dengan pesan pemuat dan jaring pengaman menu. Draf pesanan yang kurang data ditanya balik bertahap (produk/jumlah, pelanggan, waktu, alamat) dan tetap hanya tersimpan setelah tombol konfirmasi. Setiap penanganan mencatat baris log `[telegram-natural]` (maksud, sumber lokal/ai/merge) di Railway logs.
 
 ### 5.8 Resep dan HPP
 
@@ -478,6 +479,7 @@ Sketsa ini menunjukkan fungsi dan isi halaman secara sederhana. Aplikasi saat in
 33. Resep batch 50 pcs berisi tepung 5 kg dan glaze 25 pcs (HPP Real glaze Rp810, biaya langsung+kemasan Rp500/pcs) menghasilkan HPP Real Rp2.842/pcs; produksi 100 pcs memotong tepung 10 kg dan stok glaze 50 pcs.
 34. Siklus sub-resep (glaze memakai donat yang memakai glaze) dan komponen diri sendiri ditolak; impor CSV dengan baris tidak valid menampilkan error per baris dan hanya baris valid yang disimpan.
 35. Pesanan via kanal GoFood untuk 2 Donat menghasilkan total Rp14.400, fee Rp4.880, diterima Rp9.520; mengubah pesanan menjadi 1 pcs menghasilkan total Rp7.200 dan diterima Rp4.760.
+36. Chat biasa "pesan sepuluh donat gula untuk Bu Rina besok jam 3 sore" dipahami lokal sebagai pesanan 10 Donat Gula untuk Bu Rina besok 15:00 WITA tanpa perlu AI; kalimat tidak dikenal tetap dibalas menu yang berguna, bukan diam.
 
 ## 9. Di luar MVP
 
