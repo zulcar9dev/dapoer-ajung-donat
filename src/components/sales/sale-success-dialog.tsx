@@ -51,7 +51,7 @@ export function SaleSuccessDialog({
             </span>
           </div>
           {sale.kanalNama ? (
-            <div className="mt-2 flex items-center justify-between text-[0.68rem] text-muted-foreground">
+            <div className="mt-2 flex items-center justify-between text-[0.8125rem] text-muted-foreground">
               <span>
                 via {sale.kanalNama} · fee {formatRupiah(sale.feeKanal ?? 0)}
               </span>
@@ -60,7 +60,7 @@ export function SaleSuccessDialog({
               </span>
             </div>
           ) : null}
-          <div className="mt-2 flex items-center justify-between border-t border-dashed border-border pt-2 text-[0.68rem] text-muted-foreground">
+          <div className="mt-2 flex items-center justify-between border-t border-dashed border-border pt-2 text-[0.8125rem] text-muted-foreground">
             <span>{sale.code}</span>
             <span>
               {sale.items.reduce((total, item) => total + item.quantity, 0)} item ·{" "}

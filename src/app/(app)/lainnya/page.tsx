@@ -337,7 +337,7 @@ export default function LainnyaPage() {
             <Logo size={52} />
             <div className="min-w-0">
               <Wordmark className="text-cream" subtitleClassName="text-cream/60" />
-              <p className="mt-1 text-[0.66rem] text-cream/60">
+              <p className="mt-1 text-[0.8125rem] text-cream/60">
                 Donat rumahan, catatan rapi.
               </p>
             </div>
@@ -352,11 +352,11 @@ export default function LainnyaPage() {
             <p className="truncate text-sm font-bold text-foreground">
               {session.name}
             </p>
-            <p className="truncate text-[0.68rem] text-muted-foreground">
+            <p className="truncate text-[0.8125rem] text-muted-foreground">
               {session.email}
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[0.62rem] font-bold text-brand-deep">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[0.75rem] font-bold text-brand-deep">
             <Storefront size={12} />
             {data.storeName}
           </span>
@@ -364,7 +364,7 @@ export default function LainnyaPage() {
       </section>
 
       <section>
-        <p className="mb-2 px-1 text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+        <p className="mb-2 px-1 text-[0.75rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
           Kelola toko
         </p>
         <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
@@ -384,7 +384,7 @@ export default function LainnyaPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-foreground">{item.label}</p>
-                <p className="mt-0.5 truncate text-[0.66rem] text-muted-foreground">
+                <p className="mt-0.5 truncate text-[0.8125rem] text-muted-foreground">
                   {counts[item.href] ?? item.description}
                 </p>
               </div>
@@ -396,7 +396,7 @@ export default function LainnyaPage() {
 
       {isDemoMode ? (
         <section>
-          <p className="mb-2 px-1 text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+          <p className="mb-2 px-1 text-[0.75rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
             Alat demo
           </p>
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -406,7 +406,7 @@ export default function LainnyaPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-foreground">Mode offline</p>
-              <p className="mt-0.5 text-[0.66rem] leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
                 Simulasikan koneksi terputus. Aplikasi akan menolak perubahan sampai
                 mode ini dimatikan.
               </p>
@@ -426,7 +426,7 @@ export default function LainnyaPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-foreground">Reset data demo</p>
-              <p className="mt-0.5 text-[0.66rem] leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
                 Bersihkan transaksi uji dan kembalikan stok ke stok awal.
               </p>
             </div>
@@ -444,7 +444,7 @@ export default function LainnyaPage() {
       ) : null}
 
       <section>
-        <p className="mb-2 px-1 text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+        <p className="mb-2 px-1 text-[0.75rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
           Tim toko
         </p>
         <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
@@ -462,7 +462,7 @@ export default function LainnyaPage() {
                     {member.nama || member.email}
                     {isSelf ? " (Anda)" : ""}
                   </p>
-                  <p className="truncate text-[0.66rem] text-muted-foreground">
+                  <p className="truncate text-[0.8125rem] text-muted-foreground">
                     {member.email} · sejak {formatDateLong(member.createdAt)}
                   </p>
                 </div>
@@ -492,7 +492,7 @@ export default function LainnyaPage() {
                     </Button>
                   </div>
                 ) : (
-                  <span className="inline-flex shrink-0 items-center rounded-full bg-brand-soft px-2.5 py-1 text-[0.62rem] font-bold text-brand-deep">
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-brand-soft px-2.5 py-1 text-[0.75rem] font-bold text-brand-deep">
                     {peranLabel[member.role] ?? member.role}
                   </span>
                 )}
@@ -546,7 +546,7 @@ export default function LainnyaPage() {
                   </select>
                 </div>
               </div>
-              <p className="text-[0.66rem] leading-relaxed text-muted-foreground">
+              <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
                 Admin dapur boleh mengelola bahan, resep, harga, dan produksi.
                 Kasir hanya penjualan, pesanan, dan biaya. Hanya pemilik yang
                 dapat mengelola tim dan me-reset data demo.
@@ -566,7 +566,7 @@ export default function LainnyaPage() {
       </section>
 
       <section>
-        <p className="mb-2 px-1 text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+        <p className="mb-2 px-1 text-[0.75rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
           Log audit
         </p>
         <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
@@ -596,11 +596,11 @@ export default function LainnyaPage() {
                     {auditTitle(item.aksi)}
                   </p>
                   {auditDetail(item) ? (
-                    <p className="mt-0.5 truncate text-[0.68rem] text-muted-foreground">
+                    <p className="mt-0.5 truncate text-[0.8125rem] text-muted-foreground">
                       {auditDetail(item)}
                     </p>
                   ) : null}
-                  <p className="mt-0.5 text-[0.62rem] text-muted-foreground">
+                  <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
                     {formatDateLong(item.createdAt)} · oleh {pelakuLabel(item.userId)} ·{" "}
                     {item.sumber === "telegram" ? "Telegram" : "web"}
                   </p>
@@ -609,7 +609,7 @@ export default function LainnyaPage() {
             ))
           )}
         </div>
-        <p className="mt-1.5 px-1 text-[0.62rem] text-muted-foreground">
+        <p className="mt-1.5 px-1 text-[0.75rem] text-muted-foreground">
           Menampilkan 100 perubahan terakhir yang tercatat di server.
         </p>
       </section>
@@ -617,7 +617,7 @@ export default function LainnyaPage() {
       <section className="rounded-2xl border border-border bg-card p-4">
         <div className="flex items-start gap-2.5">
           <Info size={17} className="mt-0.5 shrink-0 text-brand-deep" />
-          <div className="text-[0.68rem] leading-relaxed text-muted-foreground">
+          <div className="text-[0.8125rem] leading-relaxed text-muted-foreground">
             <p className="font-bold text-foreground">Tentang aplikasi</p>
             <p className="mt-1">
               Data toko disimpan di server dan tersinkron antarperangkat. Perangkat

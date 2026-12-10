@@ -35,7 +35,7 @@ export function BottomNav() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[0.64rem] font-semibold transition-colors",
+                "relative flex flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[0.8125rem] font-semibold transition-colors",
                 active ? "text-brand-deep" : "text-muted-foreground"
               )}
             >
@@ -47,7 +47,7 @@ export function BottomNav() {
               >
                 <item.icon size={20} weight={active ? "fill" : "regular"} />
                 {badge > 0 ? (
-                  <span className="absolute -top-0.5 right-1.5 flex min-w-4 items-center justify-center rounded-full bg-brick px-1 text-[0.56rem] font-bold text-white">
+                  <span className="absolute -top-0.5 right-1.5 flex min-w-4 items-center justify-center rounded-full bg-brick px-1 text-[0.75rem] font-bold text-white">
                     {badge}
                   </span>
                 ) : null}

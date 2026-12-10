@@ -38,7 +38,7 @@ export function PaymentMethodPicker({
             disabled={disabled}
             aria-pressed={active}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-[0.7rem] font-bold transition-colors disabled:opacity-50",
+              "flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-[0.8125rem] font-bold transition-colors disabled:opacity-50",
               active
                 ? "border-brand bg-brand-soft text-brand-deep"
                 : "border-border bg-card text-muted-foreground hover:border-brand/30 hover:text-foreground"

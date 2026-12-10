@@ -42,7 +42,7 @@ export function Wordmark({
       </span>
       <span
         className={cn(
-          "mt-1 text-[0.62rem] font-semibold tracking-[0.18em] uppercase opacity-60",
+          "mt-1 text-[0.75rem] font-semibold tracking-[0.18em] uppercase opacity-60",
           subtitleClassName
         )}
       >

@@ -179,7 +179,7 @@ export default function LaporanPage() {
           </div>
         ) : null}
 
-        <p className="mt-3 text-[0.68rem] text-muted-foreground">
+        <p className="mt-3 text-[0.8125rem] text-muted-foreground">
           {dayKeys.length} hari · {summary.transactionCount} transaksi selesai
         </p>
       </section>
@@ -191,7 +191,7 @@ export default function LaporanPage() {
             className="pointer-events-none absolute -top-14 -right-8 size-40 rounded-full border border-cream/10"
           />
           <div className="relative">
-            <p className="text-[0.62rem] font-bold tracking-[0.2em] text-cream/55 uppercase">
+            <p className="text-[0.75rem] font-bold tracking-[0.2em] text-cream/55 uppercase">
               Omzet
             </p>
             <p className="money mt-2 text-3xl font-extrabold tracking-tight">
@@ -204,7 +204,7 @@ export default function LaporanPage() {
 
             <div className="mt-4 grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-cream/10 px-3 py-2.5 ring-1 ring-cream/10">
-                <p className="text-[0.56rem] font-bold tracking-[0.14em] text-cream/50 uppercase">
+                <p className="text-[0.75rem] font-bold tracking-[0.14em] text-cream/50 uppercase">
                   Omzet produk
                 </p>
                 <p className="money mt-0.5 text-sm font-bold">
@@ -212,7 +212,7 @@ export default function LaporanPage() {
                 </p>
               </div>
               <div className="rounded-xl bg-cream/10 px-3 py-2.5 ring-1 ring-cream/10">
-                <p className="text-[0.56rem] font-bold tracking-[0.14em] text-cream/50 uppercase">
+                <p className="text-[0.75rem] font-bold tracking-[0.14em] text-cream/50 uppercase">
                   Ongkir pelanggan
                 </p>
                 <p className="money mt-0.5 text-sm font-bold">
@@ -226,7 +226,7 @@ export default function LaporanPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:col-span-7">
           <div className="rounded-2xl border border-border bg-card p-4">
             <div className="flex items-center justify-between">
-              <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+              <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
                 Total biaya
               </p>
               <span className="flex size-8 items-center justify-center rounded-lg bg-brick-soft text-brick">
@@ -236,7 +236,7 @@ export default function LaporanPage() {
             <p className="money mt-2 text-xl font-extrabold text-foreground">
               {formatRupiah(summary.totalCost)}
             </p>
-            <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted-foreground">
               Harian {formatRupiah(summary.expenses)} · Kurir{" "}
               {formatRupiah(summary.courierCost)}
             </p>
@@ -244,7 +244,7 @@ export default function LaporanPage() {
 
           <div className="rounded-2xl border border-border bg-card p-4">
             <div className="flex items-center justify-between">
-              <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+              <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
                 Perkiraan laba
               </p>
               <span
@@ -270,7 +270,7 @@ export default function LaporanPage() {
             >
               {formatRupiah(summary.profit)}
             </p>
-            <p className="mt-1 text-[0.66rem] text-muted-foreground">
+            <p className="mt-1 text-[0.8125rem] text-muted-foreground">
               Margin {margin}% dari omzet
             </p>
           </div>
@@ -278,7 +278,7 @@ export default function LaporanPage() {
           <div className="rounded-2xl border border-border bg-card p-4 sm:col-span-2">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+                <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
                   Pembayaran diterima
                 </p>
                 <p className="money mt-2 text-xl font-extrabold text-foreground">
@@ -289,7 +289,7 @@ export default function LaporanPage() {
                 <Wallet size={16} />
               </span>
             </div>
-            <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted-foreground">
               Uang tunai, transfer, QRIS, dan DP pesanan yang masuk pada rentang ini.
               Angka ini bukan omzet — omzet hanya dihitung dari transaksi selesai.
             </p>
@@ -303,7 +303,7 @@ export default function LaporanPage() {
 
                 return (
                   <div key={method}>
-                    <div className="flex items-center justify-between gap-2 text-[0.68rem]">
+                    <div className="flex items-center justify-between gap-2 text-[0.8125rem]">
                       <span className="flex items-center gap-1.5 font-semibold text-foreground">
                         <Icon size={13} className="text-muted-foreground" />
                         {paymentMethodLabel[method]}
@@ -332,7 +332,7 @@ export default function LaporanPage() {
             <h2 className="font-heading text-sm font-bold text-foreground">
               Tren omzet
             </h2>
-            <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
+            <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
               Omzet per hari pada rentang terpilih
             </p>
           </div>
@@ -370,7 +370,7 @@ export default function LaporanPage() {
                 );
               })}
             </div>
-            <div className="mt-2 flex items-center justify-between text-[0.62rem] text-muted-foreground">
+            <div className="mt-2 flex items-center justify-between text-[0.75rem] text-muted-foreground">
               <span>{formatDateShort(range.from)}</span>
               {peak && peak.omzet > 0 ? (
                 <span>
@@ -392,7 +392,7 @@ export default function LaporanPage() {
             <h2 className="font-heading text-sm font-bold text-foreground">
               Produk terjual
             </h2>
-            <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.62rem] font-bold text-cocoa">
+            <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.75rem] font-bold text-cocoa">
               {summary.byProduct.length} produk
             </span>
           </div>
@@ -415,7 +415,7 @@ export default function LaporanPage() {
                     <p className="truncate text-xs font-bold text-foreground">
                       {product.name}
                     </p>
-                    <p className="text-[0.62rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       {product.quantity} {product.unit} terjual · {product.category}
                     </p>
                   </div>
@@ -433,7 +433,7 @@ export default function LaporanPage() {
             <h2 className="font-heading text-sm font-bold text-foreground">
               Kategori terjual
             </h2>
-            <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.62rem] font-bold text-cocoa">
+            <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.75rem] font-bold text-cocoa">
               {summary.byCategory.length} kategori
             </span>
           </div>
@@ -456,7 +456,7 @@ export default function LaporanPage() {
                     <p className="truncate text-xs font-bold text-foreground">
                       {category.category}
                     </p>
-                    <p className="text-[0.62rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       {category.quantity} item terjual
                     </p>
                   </div>
@@ -476,7 +476,7 @@ export default function LaporanPage() {
             <h2 className="font-heading text-sm font-bold text-foreground">
               Transaksi
             </h2>
-            <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
+            <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
               Penjualan langsung dan pesanan pada rentang ini, termasuk yang
               dibatalkan.
             </p>
@@ -496,7 +496,7 @@ export default function LaporanPage() {
                   type="button"
                   onClick={() => setTxnFilter(item.id)}
                   className={cn(
-                    "rounded-full px-2.5 py-1 text-[0.66rem] font-bold transition-colors",
+                    "rounded-full px-2.5 py-1 text-[0.8125rem] font-bold transition-colors",
                     txnFilter === item.id
                       ? "bg-brand-soft text-brand-deep ring-1 ring-brand/25"
                       : "text-muted-foreground hover:text-foreground"
@@ -520,7 +520,7 @@ export default function LaporanPage() {
                   type="button"
                   onClick={() => setStatusFilter(item.id)}
                   className={cn(
-                    "rounded-full px-2.5 py-1 text-[0.66rem] font-bold transition-colors",
+                    "rounded-full px-2.5 py-1 text-[0.8125rem] font-bold transition-colors",
                     statusFilter === item.id
                       ? item.id === "cancelled"
                         ? "bg-brick-soft text-brick ring-1 ring-brick/25"
@@ -568,12 +568,12 @@ export default function LaporanPage() {
                         {txn.title}
                       </p>
                       {txn.status === "cancelled" ? (
-                        <span className="shrink-0 rounded-full bg-brick-soft px-1.5 py-0.5 text-[0.56rem] font-bold text-brick">
+                        <span className="shrink-0 rounded-full bg-brick-soft px-1.5 py-0.5 text-[0.75rem] font-bold text-brick">
                           Batal
                         </span>
                       ) : null}
                     </div>
-                    <p className="truncate text-[0.62rem] text-muted-foreground">
+                    <p className="truncate text-[0.75rem] text-muted-foreground">
                       {txn.code} · {formatDateTime(txn.at)} · {txn.subtitle}
                     </p>
                   </div>
@@ -613,7 +613,7 @@ export default function LaporanPage() {
         )}
       </section>
 
-      <p className="text-[0.68rem] leading-relaxed text-muted-foreground">
+      <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
         Laba adalah perkiraan operasional: omzet produk + ongkir pelanggan − biaya
         harian − biaya kurir. Bukan laporan akuntansi atau laba per produk.
       </p>

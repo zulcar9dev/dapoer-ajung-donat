@@ -122,7 +122,7 @@ export default function StokPage() {
 
       <section className="grid gap-2.5 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+          <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
             Produk satuan
           </p>
           <p className="money mt-1 text-2xl font-extrabold text-brand-deep">
@@ -133,7 +133,7 @@ export default function StokPage() {
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+          <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
             Dipesan pesanan aktif
           </p>
           <p className="money mt-1 text-2xl font-extrabold text-foreground">
@@ -151,7 +151,7 @@ export default function StokPage() {
               : "border-border bg-card"
           )}
         >
-          <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+          <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
             Produk perlu perhatian
           </p>
           <p
@@ -186,7 +186,7 @@ export default function StokPage() {
         </div>
       )}
 
-      <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card/60 px-4 py-3 text-[0.68rem] leading-relaxed text-muted-foreground">
+      <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card/60 px-4 py-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
         <Info size={15} className="mt-0.5 shrink-0 text-brand-deep" />
         <p>
           Pesanan yang masih baru atau siap sudah mengurangi stok saat dibuat.
@@ -239,10 +239,10 @@ function StockRow({
               <p className="truncate text-sm font-bold text-foreground">
                 {product.name}
               </p>
-              <p className="text-[0.66rem] text-muted-foreground">
+              <p className="text-[0.8125rem] text-muted-foreground">
                 {product.category} · satuan {product.unit}
               </p>
-              <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
+              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
                 {reserved > 0
                   ? `${reserved} ${product.unit} dipesan pesanan aktif`
                   : "Belum ada pesanan aktif"}
@@ -261,7 +261,7 @@ function StockRow({
               >
                 {quantity}
               </p>
-              <p className="text-[0.6rem] font-bold text-muted-foreground">
+              <p className="text-[0.75rem] font-bold text-muted-foreground">
                 {product.unit}
               </p>
             </div>
@@ -284,7 +284,7 @@ function StockRow({
           </div>
 
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-border pt-3">
-            <p className="min-w-0 text-[0.64rem] text-muted-foreground">
+            <p className="min-w-0 text-[0.8125rem] text-muted-foreground">
               {status === "ok"
                 ? "Stok masih aman untuk penjualan hari ini."
                 : status === "empty"
@@ -537,7 +537,7 @@ function StockHistorySheet({
                 return (
                   <div key={adjustment.id}>
                     {showDay ? (
-                      <p className="mt-3 mb-1.5 text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase first:mt-0">
+                      <p className="mt-3 mb-1.5 text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase first:mt-0">
                         {formatDateLong(adjustment.at)}
                       </p>
                     ) : null}
@@ -547,10 +547,10 @@ function StockHistorySheet({
                         <p className="truncate text-xs font-bold text-foreground">
                           {adjustment.productName}
                         </p>
-                        <p className="truncate text-[0.64rem] text-muted-foreground">
+                        <p className="truncate text-[0.8125rem] text-muted-foreground">
                           {adjustment.reason} · {stockSourceLabel[adjustment.source]}
                         </p>
-                        <p className="text-[0.6rem] text-muted-foreground/80">
+                        <p className="text-[0.75rem] text-muted-foreground/80">
                           {formatTime(adjustment.at)}
                           {adjustment.refCode ? ` · ${adjustment.refCode}` : ""}
                         </p>

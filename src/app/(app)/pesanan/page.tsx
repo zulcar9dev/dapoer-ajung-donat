@@ -239,7 +239,7 @@ function PesananContent() {
                 {filter.label}
                 <span
                   className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[0.6rem] tabular-nums",
+                    "rounded-full px-1.5 py-0.5 text-[0.75rem] tabular-nums",
                     active ? "bg-brand-deep/10" : "bg-cream-muted"
                   )}
                 >
@@ -291,12 +291,12 @@ function OrderCard({ order }: { order: Order }) {
             </p>
             <OrderStatusBadge status={order.status} />
             {order.kanalNama ? (
-              <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.58rem] font-bold text-brand-deep">
+              <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.75rem] font-bold text-brand-deep">
                 {order.kanalNama}
               </span>
             ) : null}
           </div>
-          <p className="mt-1 text-[0.68rem] text-muted-foreground">
+          <p className="mt-1 text-[0.8125rem] text-muted-foreground">
             {order.code} · {formatSchedule(order.scheduledAt)}
           </p>
         </div>
@@ -311,7 +311,7 @@ function OrderCard({ order }: { order: Order }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 text-[0.66rem]">
+      <div className="flex flex-wrap items-center gap-1.5 text-[0.8125rem]">
         <span className="inline-flex items-center gap-1 rounded-full bg-cream-muted px-2 py-0.5 font-semibold text-cocoa">
           {order.fulfillment === "delivery" ? (
             <Truck size={12} />
@@ -332,12 +332,12 @@ function OrderCard({ order }: { order: Order }) {
       </div>
 
       {order.fulfillment === "delivery" && order.address ? (
-        <p className="flex items-start gap-1.5 text-[0.68rem] leading-relaxed text-muted-foreground">
+        <p className="flex items-start gap-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
           <MapPin size={13} className="mt-0.5 shrink-0" />
           <span className="line-clamp-1">{order.address}</span>
         </p>
       ) : order.customerPhone ? (
-        <p className="flex items-center gap-1.5 text-[0.68rem] text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
           <Phone size={13} className="shrink-0" />
           {order.customerPhone}
         </p>

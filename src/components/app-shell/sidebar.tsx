@@ -65,7 +65,7 @@ export function Sidebar({ session }: { session: Session }) {
         {badge > 0 ? (
           <span
             className={cn(
-              "rounded-full px-1.5 py-0.5 text-[0.62rem] font-bold tabular-nums",
+              "rounded-full px-1.5 py-0.5 text-[0.75rem] font-bold tabular-nums",
               active
                 ? "bg-brand-deep/10 text-brand-deep"
                 : "bg-cream/15 text-cream"
@@ -86,22 +86,22 @@ export function Sidebar({ session }: { session: Session }) {
       </div>
 
       <div className="mx-4 mb-5 rounded-xl bg-cream/10 px-3.5 py-3 ring-1 ring-cream/10">
-        <p className="text-[0.6rem] font-bold tracking-[0.18em] text-cream/55 uppercase">
+        <p className="text-[0.75rem] font-bold tracking-[0.18em] text-cream/55 uppercase">
           Toko aktif
         </p>
         <p className="mt-1 text-sm font-bold text-cream">{session.storeName}</p>
-        <p className="mt-0.5 text-[0.68rem] text-cream/60">
+        <p className="mt-0.5 text-[0.8125rem] text-cream/60">
           Tersinkron antarperangkat
         </p>
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-4">
-        <p className="px-3 pb-2 text-[0.6rem] font-bold tracking-[0.18em] text-cream/40 uppercase">
+        <p className="px-3 pb-2 text-[0.75rem] font-bold tracking-[0.18em] text-cream/40 uppercase">
           Utama
         </p>
         <div className="flex flex-col gap-1">{primaryNav.map(renderLink)}</div>
 
-        <p className="mt-6 px-3 pb-2 text-[0.6rem] font-bold tracking-[0.18em] text-cream/40 uppercase">
+        <p className="mt-6 px-3 pb-2 text-[0.75rem] font-bold tracking-[0.18em] text-cream/40 uppercase">
           Kelola
         </p>
         <div className="flex flex-col gap-1">{manageNav.map(renderLink)}</div>
@@ -114,7 +114,7 @@ export function Sidebar({ session }: { session: Session }) {
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-cream">{session.name}</p>
-            <p className="truncate text-[0.66rem] text-cream/55">Pemilik toko</p>
+            <p className="truncate text-[0.8125rem] text-cream/55">Pemilik toko</p>
           </div>
           <Button
             type="button"

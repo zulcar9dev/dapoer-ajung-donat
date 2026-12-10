@@ -131,7 +131,7 @@ function CancelForm({
                 <p className="truncate text-sm font-semibold text-foreground">
                   {row.productName}
                 </p>
-                <p className="text-[0.66rem] text-muted-foreground">
+                <p className="text-[0.8125rem] text-muted-foreground">
                   Dipesan {row.ordered} {row.unit}
                 </p>
               </div>

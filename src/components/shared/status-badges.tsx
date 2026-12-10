@@ -26,7 +26,7 @@ export function OrderStatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.68rem] font-bold tracking-wide ring-1 ring-inset",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8125rem] font-bold tracking-wide ring-1 ring-inset",
         orderTone[status],
         className
       )}
@@ -53,7 +53,7 @@ export function PaymentStatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 text-[0.68rem] font-bold tracking-wide ring-1 ring-inset",
+        "inline-flex items-center rounded-full px-2.5 py-1 text-[0.8125rem] font-bold tracking-wide ring-1 ring-inset",
         paymentTone[status],
         className
       )}
@@ -65,7 +65,7 @@ export function PaymentStatusBadge({
 
 export function MethodBadge({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-[0.68rem] font-semibold text-muted-foreground">
+    <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-[0.8125rem] font-semibold text-muted-foreground">
       {label}
     </span>
   );

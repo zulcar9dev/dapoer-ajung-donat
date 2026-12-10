@@ -245,7 +245,7 @@ function BahanBakuTab({ store }: { store: StoreData }) {
         <header className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
           <div>
             <h2 className="text-sm font-extrabold text-foreground">Daftar bahan baku</h2>
-            <p className="text-[0.68rem] text-muted-foreground">
+            <p className="text-[0.8125rem] text-muted-foreground">
               Harga pokok dan stok diperbarui otomatis dari struk Telegram.
             </p>
           </div>
@@ -290,17 +290,17 @@ function BahanBakuTab({ store }: { store: StoreData }) {
                         {item.name}
                       </p>
                       {rendah ? (
-                        <Badge variant="destructive" className="h-4 px-1.5 text-[0.6rem]">
+                        <Badge variant="destructive" className="h-4 px-1.5 text-[0.75rem]">
                           harga 0
                         </Badge>
                       ) : null}
                       {kosong ? (
-                        <Badge variant="outline" className="h-4 px-1.5 text-[0.6rem]">
+                        <Badge variant="outline" className="h-4 px-1.5 text-[0.75rem]">
                           stok kosong
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="text-[0.62rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       {formatRupiah(item.hargaPokokPerSatuan)} / {satuanLabel(item.satuan)} · stok{" "}
                       {formatQty(item.stokTersedia)} {satuanLabel(item.satuan)}
                       {item.isiKemasan > 1
@@ -309,7 +309,7 @@ function BahanBakuTab({ store }: { store: StoreData }) {
                     </p>
                     {item.stokMinimum > 0 &&
                     item.stokTersedia <= item.stokMinimum ? (
-                      <p className="text-[0.62rem] font-semibold text-brick">
+                      <p className="text-[0.75rem] font-semibold text-brick">
                         Di bawah stok minimum ({formatQty(item.stokMinimum)}{" "}
                         {satuanLabel(item.satuan)})
                       </p>
@@ -580,14 +580,14 @@ function ImporBahanCsvForm({
             Template
           </Button>
         </div>
-        <p className="text-[0.62rem] leading-relaxed text-muted-foreground">
+        <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
           Kolom: nama, kategori, satuan, satuan_beli, isi_kemasan, harga_pokok,
           stok, stok_minimum, supplier, aktif. Pemisah titik koma atau koma;
           angka desimal gunakan titik.
         </p>
 
         {fileName && baris ? (
-          <p className="text-[0.68rem] font-semibold text-foreground">
+          <p className="text-[0.8125rem] font-semibold text-foreground">
             {fileName} · {baris.length} baris ({valid.length} valid)
           </p>
         ) : null}
@@ -607,21 +607,21 @@ function ImporBahanCsvForm({
                     <p className="truncate text-xs font-bold text-foreground">
                       {row.nama || "(tanpa nama)"}
                     </p>
-                    <p className="text-[0.62rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       {row.error ??
                         `${row.satuan} · ${formatRupiah(Math.round(row.hargaPokok))} · stok ${formatQty(row.stok)}`}
                     </p>
                   </div>
                   {row.error ? (
-                    <Badge variant="destructive" className="h-4 px-1.5 text-[0.58rem]">
+                    <Badge variant="destructive" className="h-4 px-1.5 text-[0.75rem]">
                       error
                     </Badge>
                   ) : row.existingId ? (
-                    <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                    <Badge variant="outline" className="h-4 px-1.5 text-[0.75rem]">
                       perbarui
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                    <Badge variant="outline" className="h-4 px-1.5 text-[0.75rem]">
                       baru
                     </Badge>
                   )}
@@ -798,7 +798,7 @@ function BahanForm({
               inputMode="decimal"
               placeholder="1"
             />
-            <p className="text-[0.62rem] text-muted-foreground">
+            <p className="text-[0.75rem] text-muted-foreground">
               1 {satuanBeli.trim() || "kemasan"} = {formatQty(parseQty(isiKemasan))}{" "}
               {satuan.trim() || "satuan"}
             </p>
@@ -821,7 +821,7 @@ function BahanForm({
         </div>
 
         {bahan ? (
-          <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.68rem] text-muted-foreground">
+          <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.8125rem] text-muted-foreground">
             Stok sekarang {formatQty(bahan.stokTersedia)} {bahan.satuan}. Stok
             tidak diubah dari form ini; gunakan tombol koreksi stok agar setiap
             perubahan tercatat.
@@ -934,7 +934,7 @@ function KoreksiStokForm({
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-lg bg-cream-muted/60 px-3 py-2">
-            <p className="text-[0.62rem] font-bold tracking-wide text-muted-foreground uppercase">
+            <p className="text-[0.75rem] font-bold tracking-wide text-muted-foreground uppercase">
               Stok sekarang
             </p>
             <p className="money text-sm font-extrabold text-foreground">
@@ -942,7 +942,7 @@ function KoreksiStokForm({
             </p>
           </div>
           <div className="rounded-lg bg-brand-soft px-3 py-2">
-            <p className="text-[0.62rem] font-bold tracking-wide text-brand-deep uppercase">
+            <p className="text-[0.75rem] font-bold tracking-wide text-brand-deep uppercase">
               Selisih
             </p>
             <p className="money text-sm font-extrabold text-brand-deep">
@@ -975,20 +975,20 @@ function KoreksiStokForm({
 
         {riwayat.length > 0 ? (
           <div className="rounded-lg border border-border/60">
-            <p className="border-b border-border/60 px-3 py-2 text-[0.62rem] font-bold tracking-wide text-muted-foreground uppercase">
+            <p className="border-b border-border/60 px-3 py-2 text-[0.75rem] font-bold tracking-wide text-muted-foreground uppercase">
               Mutasi terakhir
             </p>
             <div className="divide-y divide-border/60">
               {riwayat.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-2 px-3 py-1.5 text-[0.68rem]"
+                  className="flex items-center justify-between gap-2 px-3 py-1.5 text-[0.8125rem]"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-foreground">
                       {item.alasan || item.sumber}
                     </p>
-                    <p className="text-[0.6rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       {formatDateLong(item.tanggal)} · {item.sumber}
                     </p>
                   </div>
@@ -1202,7 +1202,7 @@ function ResepTab({ store }: { store: StoreData }) {
               </option>
             ))}
           </select>
-          <p className="text-[0.68rem] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             HPP dihitung dari qty bahan/komponen dikali harga pokok saat ini.
           </p>
         </div>
@@ -1249,7 +1249,7 @@ function ResepTab({ store }: { store: StoreData }) {
                 Simpan mode
               </Button>
             </div>
-            <p className="text-[0.68rem] leading-relaxed text-muted-foreground">
+            <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
               {modeAktif === "batch"
                 ? "Qty baris resep adalah kebutuhan untuk 1 batch. HPP per pcs membagi total batch dengan hasilnya."
                 : "Qty baris resep adalah kebutuhan untuk 1 pcs produk."}{" "}
@@ -1288,7 +1288,7 @@ function ResepTab({ store }: { store: StoreData }) {
         <header className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
           <div>
             <h2 className="text-sm font-extrabold text-foreground">Komposisi resep</h2>
-            <p className="text-[0.68rem] text-muted-foreground">
+            <p className="text-[0.8125rem] text-muted-foreground">
               {rows.length > 0
                 ? `${rows.length} baris untuk ${produk?.name ?? "produk ini"}`
                 : "Belum ada baris pada resep produk ini"}
@@ -1342,12 +1342,12 @@ function ResepTab({ store }: { store: StoreData }) {
                   <p className="truncate text-xs font-bold text-foreground">
                     {nama}
                     {komponen ? (
-                      <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 py-0.5 text-[0.55rem] font-bold text-brand-deep">
+                      <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 py-0.5 text-[0.75rem] font-bold text-brand-deep">
                         komponen
                       </span>
                     ) : null}
                   </p>
-                  <p className="text-[0.62rem] text-muted-foreground">
+                  <p className="text-[0.75rem] text-muted-foreground">
                     {formatQty(row.qty)}{" "}
                     {satuanLabel(bahan?.satuan ?? komponen?.unit ?? "pcs")}{" "}
                     {modeAktif === "batch" ? "/ batch" : "/ pcs"} · efektif{" "}
@@ -1389,7 +1389,7 @@ function ResepTab({ store }: { store: StoreData }) {
               </p>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-2">
-              <p className="text-[0.68rem] text-muted-foreground">
+              <p className="text-[0.8125rem] text-muted-foreground">
                 Biaya langsung + kemasan
               </p>
               <p className="money text-xs font-bold text-foreground">
@@ -1397,13 +1397,13 @@ function ResepTab({ store }: { store: StoreData }) {
               </p>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-2">
-              <p className="text-[0.68rem] text-muted-foreground">HPP Dasar</p>
+              <p className="text-[0.8125rem] text-muted-foreground">HPP Dasar</p>
               <p className="money text-xs font-bold text-foreground">
                 {formatRupiah(hppDasar)}
               </p>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-2">
-              <p className="text-[0.68rem] text-muted-foreground">RB Cost</p>
+              <p className="text-[0.8125rem] text-muted-foreground">RB Cost</p>
               <p className="money text-xs font-bold text-foreground">
                 {formatRupiah(rbCost)}
               </p>
@@ -1602,7 +1602,7 @@ function ResepForm({
                 </option>
               ))}
             </select>
-            <p className="text-[0.62rem] text-muted-foreground">
+            <p className="text-[0.75rem] text-muted-foreground">
               Stok produk komponen dipotong saat produksi. Harga komponen
               memakai HPP Real-nya sendiri.
             </p>
@@ -1621,7 +1621,7 @@ function ResepForm({
             placeholder="0"
             autoFocus
           />
-          <p className="text-[0.68rem] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Harga pokok {formatRupiah(hargaSatuan)} / {satuanDipakai} ·{" "}
             {formatRupiah(Math.round(qtyEff * hargaSatuan))} per pcs
             {modeBatch ? ` (efektif ${formatQty(qtyEff)} / pcs)` : ""}
@@ -1761,7 +1761,7 @@ function ProduksiTab({ store }: { store: StoreData }) {
 
       <section className="rounded-2xl border border-border bg-card p-4 shadow-soft">
         <h2 className="text-sm font-extrabold text-foreground">Catat produksi</h2>
-        <p className="text-[0.68rem] text-muted-foreground">
+        <p className="text-[0.8125rem] text-muted-foreground">
           Stok bahan baku otomatis berkurang sesuai resep dan jumlah hasil.
         </p>
 
@@ -1837,7 +1837,7 @@ function ProduksiTab({ store }: { store: StoreData }) {
       <section className="rounded-2xl border border-border bg-card shadow-soft">
         <header className="border-b border-border/60 px-4 py-3">
           <h2 className="text-sm font-extrabold text-foreground">Riwayat produksi</h2>
-          <p className="text-[0.68rem] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             HPP disimpan saat produksi dicatat, jadi tidak berubah ketika harga bahan naik.
           </p>
         </header>
@@ -1861,7 +1861,7 @@ function ProduksiTab({ store }: { store: StoreData }) {
                     <p className="truncate text-xs font-bold text-foreground">
                       {produk?.name ?? "Produk"}
                     </p>
-                    <p className="text-[0.62rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       {formatDateLong(item.tanggal)} · {item.jumlahHasil} pcs ·{" "}
                       {formatRupiah(item.hppRealPerPcs || item.hppPerPcs)} / pcs
                       {item.catatan ? ` · ${item.catatan}` : ""}
@@ -2033,7 +2033,7 @@ function HargaMarginTab({ store }: { store: StoreData }) {
           </span>
           <div>
             <h2 className="text-sm font-extrabold text-foreground">Pengaturan default</h2>
-            <p className="text-[0.68rem] text-muted-foreground">
+            <p className="text-[0.8125rem] text-muted-foreground">
               Berlaku untuk semua produk, kecuali produk yang punya override RB sendiri.
             </p>
           </div>
@@ -2098,7 +2098,7 @@ function HargaMarginTab({ store }: { store: StoreData }) {
         </div>
 
         <div className="mt-3 flex flex-col gap-2 rounded-xl bg-cream-muted/50 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[0.68rem] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Contoh: HPP Dasar {formatRupiah(contohDasar)} + RB{" "}
             {formatRupiah(contohRb)} = <b className="text-foreground">HPP Real {formatRupiah(contohReal)}</b>.
             Harga rekomendasi mengikuti target margin dan pembulatan.
@@ -2127,12 +2127,12 @@ function HargaMarginTab({ store }: { store: StoreData }) {
         <header className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
           <div>
             <h2 className="text-sm font-extrabold text-foreground">HPP &amp; margin per produk</h2>
-            <p className="text-[0.68rem] text-muted-foreground">
+            <p className="text-[0.8125rem] text-muted-foreground">
               Harga jual tidak berubah otomatis. Terapkan rekomendasi hanya lewat tombol.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Badge variant="outline" className="h-5 px-2 text-[0.6rem]">
+            <Badge variant="outline" className="h-5 px-2 text-[0.75rem]">
               {formatQty(parseQty(targetMargin))}% target
             </Badge>
             <Button
@@ -2162,27 +2162,27 @@ function HargaMarginTab({ store }: { store: StoreData }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-xs font-bold text-foreground">{item.nama}</p>
-                      <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                      <Badge variant="outline" className="h-4 px-1.5 text-[0.75rem]">
                         {item.tipe === "package" ? "Paket" : "Satuan"}
                       </Badge>
                       {!item.aktif ? (
-                        <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                        <Badge variant="outline" className="h-4 px-1.5 text-[0.75rem]">
                           nonaktif
                         </Badge>
                       ) : null}
                       {item.aktif && item.diBawahTarget ? (
-                        <Badge variant="destructive" className="h-4 px-1.5 text-[0.6rem]">
+                        <Badge variant="destructive" className="h-4 px-1.5 text-[0.75rem]">
                           di bawah target
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="mt-0.5 text-[0.62rem] text-muted-foreground">
+                    <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
                       HPP Dasar {formatRupiah(item.hppDasarPerPcs)} + RB{" "}
                       {formatRupiah(item.rbCostPerPcs)} = HPP Real{" "}
                       <b className="text-foreground">{formatRupiah(item.hppRealPerPcs)}</b>
                       {" · "}harga jual {formatRupiah(item.hargaJual)}
                     </p>
-                    <p className="text-[0.62rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       Rekomendasi harga:{" "}
                       <b className="text-brand-deep">{formatRupiah(item.rekomendasiHarga)}</b>
                     </p>
@@ -2231,7 +2231,7 @@ function HargaMarginTab({ store }: { store: StoreData }) {
       <section className="rounded-2xl border border-border bg-card shadow-soft">
         <header className="border-b border-border/60 px-4 py-3">
           <h2 className="text-sm font-extrabold text-foreground">Riwayat perubahan harga</h2>
-          <p className="text-[0.68rem] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Setiap penerapan harga rekomendasi disimpan agar bisa ditelusuri.
           </p>
         </header>
@@ -2253,7 +2253,7 @@ function HargaMarginTab({ store }: { store: StoreData }) {
                   <p className="truncate text-xs font-bold text-foreground">
                     {produkById.get(item.produkId)?.name ?? "Produk"}
                   </p>
-                  <p className="text-[0.62rem] text-muted-foreground">
+                  <p className="text-[0.75rem] text-muted-foreground">
                     {formatDateLong(item.createdAt)} · {item.sumber} · HPP Real{" "}
                     {formatRupiah(item.hppReal)}
                   </p>
@@ -2262,7 +2262,7 @@ function HargaMarginTab({ store }: { store: StoreData }) {
                   <p className="money text-xs font-bold text-foreground">
                     {formatRupiah(item.hargaBaru)}
                   </p>
-                  <p className="text-[0.6rem] text-muted-foreground line-through">
+                  <p className="text-[0.75rem] text-muted-foreground line-through">
                     {formatRupiah(item.hargaLama)}
                   </p>
                 </div>
@@ -2411,7 +2411,7 @@ function ProdukBiayaForm({
             <option value="nominal">Nominal tetap (Rp)</option>
           </select>
           {item.tipe === "package" ? (
-            <p className="text-[0.62rem] text-muted-foreground">
+            <p className="text-[0.75rem] text-muted-foreground">
               Produk paket tidak memakai RB tambahan; RB sudah ada di HPP Real
               tiap isi paket.
             </p>
@@ -2441,7 +2441,7 @@ function ProdukBiayaForm({
           </div>
         ) : null}
 
-        <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.68rem] text-muted-foreground">
+        <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.8125rem] text-muted-foreground">
           HPP Dasar sekarang {formatRupiah(item.hppDasarPerPcs)} · RB{" "}
           {formatRupiah(item.rbCostPerPcs)} · HPP Real{" "}
           <b className="text-foreground">{formatRupiah(item.hppRealPerPcs)}</b>
@@ -2518,30 +2518,30 @@ function TerapkanHargaForm({
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-lg bg-cream-muted/60 px-3 py-2">
-            <p className="text-[0.62rem] font-bold tracking-wide text-muted-foreground uppercase">
+            <p className="text-[0.75rem] font-bold tracking-wide text-muted-foreground uppercase">
               Harga sekarang
             </p>
             <p className="money text-sm font-extrabold text-foreground">
               {formatRupiah(item.hargaJual)}
             </p>
-            <p className="text-[0.62rem] text-muted-foreground">
+            <p className="text-[0.75rem] text-muted-foreground">
               Margin {item.marginPersen === null ? "—" : `${item.marginPersen}%`}
             </p>
           </div>
           <div className="rounded-lg bg-brand-soft px-3 py-2">
-            <p className="text-[0.62rem] font-bold tracking-wide text-brand-deep uppercase">
+            <p className="text-[0.75rem] font-bold tracking-wide text-brand-deep uppercase">
               Rekomendasi
             </p>
             <p className="money text-sm font-extrabold text-brand-deep">
               {formatRupiah(item.rekomendasiHarga)}
             </p>
-            <p className="text-[0.62rem] text-brand-deep/80">
+            <p className="text-[0.75rem] text-brand-deep/80">
               Margin {marginBaru.toLocaleString("id-ID")}%
             </p>
           </div>
         </div>
 
-        <div className="rounded-lg border border-border/60 px-3 py-2 text-[0.68rem] text-muted-foreground">
+        <div className="rounded-lg border border-border/60 px-3 py-2 text-[0.8125rem] text-muted-foreground">
           HPP Dasar {formatRupiah(item.hppDasarPerPcs)} + RB{" "}
           {formatRupiah(item.rbCostPerPcs)} = HPP Real{" "}
           <b className="text-foreground">{formatRupiah(item.hppRealPerPcs)}</b>.
@@ -2646,7 +2646,7 @@ function KanalPromoSection({ store }: { store: StoreData }) {
       <header className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
         <div>
           <h2 className="text-sm font-extrabold text-foreground">Kanal &amp; promo</h2>
-          <p className="text-[0.68rem] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Fee dihitung dari harga setelah diskon. Harga kanal hanya referensi —
             POS tetap memakai harga jual produk.
           </p>
@@ -2667,7 +2667,7 @@ function KanalPromoSection({ store }: { store: StoreData }) {
       {store.kanalPenjualan.length === 0 ? (
         <div className="px-4 py-6 text-center">
           <p className="text-sm font-bold text-foreground">Belum ada kanal penjualan</p>
-          <p className="mt-1 text-[0.68rem] text-muted-foreground">
+          <p className="mt-1 text-[0.8125rem] text-muted-foreground">
             Tambahkan kanal seperti GoFood, outlet, atau WhatsApp beserta fee-nya,
             lalu harga produk di kanal itu akan dihitung otomatis.
           </p>
@@ -2680,10 +2680,10 @@ function KanalPromoSection({ store }: { store: StoreData }) {
                 key={kanal.id}
                 className="flex items-center gap-1 rounded-full border border-border bg-cream-muted/50 py-1 pr-1 pl-3"
               >
-                <span className="text-[0.68rem] font-bold text-foreground">
+                <span className="text-[0.8125rem] font-bold text-foreground">
                   {kanal.nama}
                 </span>
-                <span className="text-[0.62rem] text-muted-foreground">
+                <span className="text-[0.75rem] text-muted-foreground">
                   {formatQty(kanal.feePersen)}%
                   {kanal.feeTetap > 0 ? ` + ${formatRupiah(kanal.feeTetap)}` : ""}
                   {!kanal.aktif ? " · nonaktif" : ""}
@@ -2779,32 +2779,32 @@ function KanalPromoSection({ store }: { store: StoreData }) {
                           <p className="truncate text-xs font-bold text-foreground">
                             {item.nama}
                           </p>
-                          <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                          <Badge variant="outline" className="h-4 px-1.5 text-[0.75rem]">
                             {item.namaKanal}
                           </Badge>
                           {item.hargaDaftarOverride !== null ? (
-                            <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                            <Badge variant="outline" className="h-4 px-1.5 text-[0.75rem]">
                               harga manual
                             </Badge>
                           ) : null}
                           {!item.valid ? (
-                            <Badge variant="destructive" className="h-4 px-1.5 text-[0.6rem]">
+                            <Badge variant="destructive" className="h-4 px-1.5 text-[0.75rem]">
                               fee + margin terlalu besar
                             </Badge>
                           ) : null}
                           {!item.aktif || !item.aktifProduk || !item.aktifKanal ? (
-                            <Badge variant="outline" className="h-4 px-1.5 text-[0.58rem]">
+                            <Badge variant="outline" className="h-4 px-1.5 text-[0.75rem]">
                               nonaktif
                             </Badge>
                           ) : null}
                         </div>
-                        <p className="mt-0.5 text-[0.62rem] text-muted-foreground">
+                        <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
                           HPP Real {formatRupiah(item.hppRealPerPcs)} · Daftar{" "}
                           {formatRupiah(item.hargaDaftar)} (rekomendasi{" "}
                           {formatRupiah(item.hargaDaftarRekomendasi)}) · Diskon{" "}
                           {formatQty(item.diskonPersen)}%
                         </p>
-                        <p className="text-[0.62rem] text-muted-foreground">
+                        <p className="text-[0.75rem] text-muted-foreground">
                           Bayar {formatRupiah(item.hargaBayar)} · Fee{" "}
                           {formatRupiah(item.feeNominal)} · Diterima{" "}
                           <b className="text-foreground">
@@ -2825,7 +2825,7 @@ function KanalPromoSection({ store }: { store: StoreData }) {
                             ? "—"
                             : `${item.marginPersen.toLocaleString("id-ID")}%`}
                         </p>
-                        <p className="money text-[0.6rem] text-muted-foreground">
+                        <p className="money text-[0.75rem] text-muted-foreground">
                           {formatRupiah(item.marginRp)}
                         </p>
                         <div className="flex items-center gap-1.5">
@@ -3121,7 +3121,7 @@ function ProdukHargaKanalForm({
       </DialogHeader>
 
       <div className="flex flex-col gap-3">
-        <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.68rem] text-muted-foreground">
+        <div className="rounded-lg bg-cream-muted/60 px-3 py-2 text-[0.8125rem] text-muted-foreground">
           HPP Real {formatRupiah(item.hppRealPerPcs)} · Fee{" "}
           {formatQty(item.feePersen)}%
           {item.feeTetap > 0 ? ` + ${formatRupiah(item.feeTetap)}` : ""} ·
@@ -3239,12 +3239,12 @@ function StatCard({
         >
           {icon}
         </span>
-        <span className="text-[0.62rem] font-bold tracking-[0.12em] uppercase">
+        <span className="text-[0.75rem] font-bold tracking-[0.12em] uppercase">
           {label}
         </span>
       </div>
       <p className="money mt-1.5 text-lg font-extrabold text-foreground">{value}</p>
-      {hint ? <p className="text-[0.62rem] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-[0.75rem] text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

@@ -124,7 +124,7 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        <div className="relative flex items-center gap-3 text-[0.7rem] text-cream/65">
+        <div className="relative flex items-center gap-3 text-[0.8125rem] text-cream/65">
           <span className="h-px w-8 bg-cream/25" />
           Dapoer Ajung, MVP 2026, selalu online
         </div>
@@ -136,7 +136,7 @@ export default function LoginPage() {
           className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-gold/10 blur-3xl"
         />
         <div className="relative mx-auto w-full max-w-[26rem]">
-          <p className="text-[0.68rem] font-bold tracking-[0.2em] text-brand uppercase">
+          <p className="text-[0.8125rem] font-bold tracking-[0.2em] text-brand uppercase">
             Masuk ke toko
           </p>
           <h2 className="mt-2 font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
@@ -223,7 +223,7 @@ export default function LoginPage() {
           {isDemoMode ? (
             <div className="mt-6 rounded-xl border border-dashed border-border bg-card/60 px-4 py-3.5">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+                <p className="text-[0.75rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
                   Akun demo
                 </p>
                 <button
@@ -232,7 +232,7 @@ export default function LoginPage() {
                     reset(demoCredentials);
                     setServerError(null);
                   }}
-                  className="text-[0.68rem] font-bold text-brand-deep underline-offset-2 hover:underline"
+                  className="text-[0.8125rem] font-bold text-brand-deep underline-offset-2 hover:underline"
                 >
                   Isi otomatis
                 </button>
@@ -246,7 +246,7 @@ export default function LoginPage() {
             </div>
           ) : null}
 
-          <p className="mt-6 text-center text-[0.68rem] leading-relaxed text-muted-foreground">
+          <p className="mt-6 text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
             Aplikasi ini membutuhkan koneksi internet. Data tidak tersimpan saat offline.
           </p>
         </div>

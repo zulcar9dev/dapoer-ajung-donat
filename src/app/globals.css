@@ -135,6 +135,21 @@
   html {
     @apply font-sans;
     scroll-behavior: smooth;
+    /* Slightly larger root on phones/tablets so rem-based text and
+       spacing scale up together; desktop stays at the browser default. */
+    font-size: 112.5%;
+  }
+
+  @media (min-width: 48rem) {
+    html {
+      font-size: 106.25%;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    html {
+      font-size: 100%;
+    }
   }
 
   body {

@@ -23,7 +23,7 @@ export function PageHeader({
     >
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="text-[0.68rem] font-bold tracking-[0.2em] text-muted-foreground uppercase">
+          <p className="text-[0.8125rem] font-bold tracking-[0.2em] text-muted-foreground uppercase">
             {eyebrow}
           </p>
         ) : null}

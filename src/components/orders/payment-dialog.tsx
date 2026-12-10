@@ -109,7 +109,7 @@ function PaymentForm({
             <button
               type="button"
               onClick={() => setAmount(remaining)}
-              className="text-[0.68rem] font-bold text-brand-deep hover:underline"
+              className="text-[0.8125rem] font-bold text-brand-deep hover:underline"
             >
               Lunasi {formatRupiah(remaining)}
             </button>

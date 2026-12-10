@@ -141,12 +141,12 @@ export function SaleHistorySheet({
                           {sale.code}
                         </p>
                         {sale.status === "cancelled" ? (
-                          <span className="rounded-full bg-brick-soft px-2 py-0.5 text-[0.58rem] font-bold text-brick">
+                          <span className="rounded-full bg-brick-soft px-2 py-0.5 text-[0.75rem] font-bold text-brick">
                             Dibatalkan
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
+                      <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
                         {formatDateCompact(sale.at)} · {formatTime(sale.at)} ·{" "}
                         {sale.items.reduce((total, item) => total + item.quantity, 0)}{" "}
                         item · {paymentMethodLabel[sale.paymentMethod]}

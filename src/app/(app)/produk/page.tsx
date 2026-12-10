@@ -203,32 +203,32 @@ export default function ProdukPage() {
                   {product.name}
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
-                  <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.62rem] font-bold text-cocoa">
+                  <span className="rounded-full bg-cream-muted px-2 py-0.5 text-[0.75rem] font-bold text-cocoa">
                     {product.category}
                   </span>
-                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.62rem] font-bold text-brand-deep">
+                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.75rem] font-bold text-brand-deep">
                     {product.type === "single"
                       ? `Satuan ${product.unit}`
                       : "Paket"}
                   </span>
                   {!product.active ? (
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[0.62rem] font-bold text-muted-foreground">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[0.75rem] font-bold text-muted-foreground">
                       Nonaktif
                     </span>
                   ) : null}
                   {toggleLocked ? (
-                    <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[0.62rem] font-bold text-[#7c5a12]">
+                    <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[0.75rem] font-bold text-[#7c5a12]">
                       Isi {packageUsing?.name}
                     </span>
                   ) : null}
                 </div>
 
-                <p className="mt-2 line-clamp-2 min-h-8 text-[0.66rem] leading-relaxed text-muted-foreground">
+                <p className="mt-2 line-clamp-2 min-h-8 text-[0.8125rem] leading-relaxed text-muted-foreground">
                   {product.description || "Tanpa keterangan."}
                 </p>
 
                 {product.type === "package" ? (
-                  <p className="mt-1 text-[0.64rem] leading-relaxed text-muted-foreground">
+                  <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted-foreground">
                     Isi:{" "}
                     {product.components
                       .map((component) => {
@@ -240,14 +240,14 @@ export default function ProdukPage() {
                       .join(" + ") || "belum diatur"}
                   </p>
                 ) : (
-                  <p className="mt-1 text-[0.64rem] text-muted-foreground">
+                  <p className="mt-1 text-[0.8125rem] text-muted-foreground">
                     Stok tersedia: {data.stocks[product.id] ?? 0} {product.unit}
                   </p>
                 )}
 
                 <div className="mt-auto flex items-end justify-between border-t border-border pt-3">
                   <div>
-                    <p className="text-[0.58rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+                    <p className="text-[0.75rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
                       Harga jual
                     </p>
                     <p className="money mt-0.5 text-base font-extrabold text-brand-deep">
@@ -273,7 +273,7 @@ export default function ProdukPage() {
         </div>
       )}
 
-      <p className="text-[0.68rem] leading-relaxed text-muted-foreground">
+      <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
         Produk yang pernah dipakai dalam transaksi tidak dihapus permanen. Gunakan
         sakelar aktif untuk menyembunyikannya tanpa merusak riwayat. Paket hanya
         boleh berisi produk satuan, bukan paket lain.
@@ -479,13 +479,13 @@ function ImporProdukCsvForm({
             Template
           </Button>
         </div>
-        <p className="text-[0.62rem] leading-relaxed text-muted-foreground">
+        <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
           Kolom: nama, kategori, tipe (satuan), satuan, harga, deskripsi,
           aktif. Pemisah titik koma atau koma; angka desimal gunakan titik.
         </p>
 
         {fileName && baris ? (
-          <p className="text-[0.68rem] font-semibold text-foreground">
+          <p className="text-[0.8125rem] font-semibold text-foreground">
             {fileName} · {baris.length} baris ({valid.length} valid)
           </p>
         ) : null}
@@ -505,7 +505,7 @@ function ImporProdukCsvForm({
                     <p className="truncate text-xs font-bold text-foreground">
                       {row.nama || "(tanpa nama)"}
                     </p>
-                    <p className="text-[0.62rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       {row.error ??
                         `${row.kategori} · ${formatRupiah(Math.round(row.harga))} · ${row.unit}`}
                     </p>
@@ -513,8 +513,8 @@ function ImporProdukCsvForm({
                   <span
                     className={
                       row.error
-                        ? "shrink-0 rounded-full bg-brick-soft px-2 py-0.5 text-[0.58rem] font-bold text-brick"
-                        : "shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[0.58rem] font-bold text-brand-deep"
+                        ? "shrink-0 rounded-full bg-brick-soft px-2 py-0.5 text-[0.75rem] font-bold text-brick"
+                        : "shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[0.75rem] font-bold text-brand-deep"
                     }
                   >
                     {row.error ? "error" : "baru"}
@@ -717,7 +717,7 @@ function ProductForm({
             </button>
           </div>
           {typeLocked ? (
-            <p className="mt-1.5 text-[0.64rem] leading-relaxed text-muted-foreground">
+            <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
               Jenis dan satuan dikunci karena produk sudah dipakai dalam transaksi
               atau masih memiliki stok.
             </p>
@@ -751,13 +751,13 @@ function ProductForm({
         {type === "package" ? (
           <div className="rounded-xl border border-dashed border-border bg-cream-muted/40 p-3">
             <p className="text-xs font-bold text-foreground">Isi paket</p>
-            <p className="mt-0.5 text-[0.64rem] leading-relaxed text-muted-foreground">
+            <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
               Tentukan jumlah tiap produk satuan. Atur 0 untuk mengeluarkan produk
               dari paket.
             </p>
 
             {singleProducts.length === 0 ? (
-              <p className="mt-2 rounded-lg bg-card px-3 py-2 text-[0.66rem] text-muted-foreground ring-1 ring-border">
+              <p className="mt-2 rounded-lg bg-card px-3 py-2 text-[0.8125rem] text-muted-foreground ring-1 ring-border">
                 Belum ada produk satuan. Tambahkan produk satuan lebih dulu.
               </p>
             ) : (
@@ -771,7 +771,7 @@ function ProductForm({
                       <p className="truncate text-xs font-semibold text-foreground">
                         {item.name}
                       </p>
-                      <p className="text-[0.62rem] text-muted-foreground">
+                      <p className="text-[0.75rem] text-muted-foreground">
                         {item.unit}
                         {!item.active
                           ? " · nonaktif, keluarkan dari paket"
@@ -811,7 +811,7 @@ function ProductForm({
         <div className="flex items-center justify-between rounded-xl border border-border bg-cream-muted/40 px-3.5 py-3">
           <div>
             <p className="text-xs font-bold text-foreground">Produk aktif</p>
-            <p className="text-[0.64rem] text-muted-foreground">
+            <p className="text-[0.8125rem] text-muted-foreground">
               Produk nonaktif tidak muncul saat penjualan.
             </p>
           </div>
@@ -823,7 +823,7 @@ function ProductForm({
         </div>
 
         {activeLocked ? (
-          <p className="text-[0.64rem] leading-relaxed text-muted-foreground">
+          <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
             Produk tidak dapat dinonaktifkan karena masih dipakai paket aktif{" "}
             {packageUsing?.name}. Nonaktifkan paket tersebut lebih dulu.
           </p>

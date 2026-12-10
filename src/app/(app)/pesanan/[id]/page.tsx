@@ -191,11 +191,11 @@ export default function PesananDetailPage() {
       <div className="flex flex-wrap items-center gap-2">
         <OrderStatusBadge status={order.status} />
         <PaymentStatusBadge status={paymentStatus} />
-        <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[0.66rem] font-semibold text-muted-foreground ring-1 ring-border">
+        <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[0.8125rem] font-semibold text-muted-foreground ring-1 ring-border">
           {order.fulfillment === "delivery" ? <Truck size={12} /> : <Storefront size={12} />}
           {order.fulfillment === "delivery" ? "Dikirim kurir" : "Diambil sendiri"}
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[0.66rem] font-semibold text-muted-foreground ring-1 ring-border">
+        <span className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[0.8125rem] font-semibold text-muted-foreground ring-1 ring-border">
           {order.items.reduce((total, item) => total + item.quantity, 0)} item
         </span>
       </div>
@@ -207,7 +207,7 @@ export default function PesananDetailPage() {
               <h2 className="font-heading text-sm font-bold text-foreground">
                 Rincian pesanan
               </h2>
-              <span className="text-[0.66rem] text-muted-foreground">
+              <span className="text-[0.8125rem] text-muted-foreground">
                 {order.items.length} produk
               </span>
             </div>
@@ -281,10 +281,10 @@ export default function PesananDetailPage() {
 
             <div className="mt-3">
               <div className="flex items-baseline justify-between">
-                <p className="text-[0.66rem] text-muted-foreground">
+                <p className="text-[0.8125rem] text-muted-foreground">
                   Diterima {formatRupiah(paid)} dari {formatRupiah(due)}
                 </p>
-                <p className="text-[0.66rem] font-bold text-foreground">
+                <p className="text-[0.8125rem] font-bold text-foreground">
                   {remaining > 0 ? `Sisa ${formatRupiah(remaining)}` : "Lunas"}
                 </p>
               </div>
@@ -301,7 +301,7 @@ export default function PesananDetailPage() {
 
             <div className="mt-3 flex flex-col gap-1.5">
               {order.payments.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-border bg-cream-muted/40 px-3 py-2.5 text-[0.68rem] text-muted-foreground">
+                <p className="rounded-xl border border-dashed border-border bg-cream-muted/40 px-3 py-2.5 text-[0.8125rem] text-muted-foreground">
                   Belum ada pembayaran yang diterima.
                 </p>
               ) : (
@@ -317,7 +317,7 @@ export default function PesananDetailPage() {
                         <p className="text-xs font-bold text-foreground">
                           {paymentMethodLabel[payment.method]}
                         </p>
-                        <p className="text-[0.62rem] text-muted-foreground">
+                        <p className="text-[0.75rem] text-muted-foreground">
                           {formatDateTime(payment.at)}
                         </p>
                       </div>
@@ -346,7 +346,7 @@ export default function PesananDetailPage() {
                   <p className="font-semibold text-foreground">
                     {formatSchedule(order.scheduledAt)}
                   </p>
-                  <p className="text-[0.64rem] text-muted-foreground">
+                  <p className="text-[0.8125rem] text-muted-foreground">
                     Dibuat {formatDateTime(order.createdAt)}
                   </p>
                 </div>
@@ -364,7 +364,7 @@ export default function PesananDetailPage() {
                     <p className="font-semibold text-foreground">
                       {order.customerPhone}
                     </p>
-                    <p className="text-[0.64rem] text-muted-foreground">
+                    <p className="text-[0.8125rem] text-muted-foreground">
                       Ketuk untuk menelepon
                     </p>
                   </div>
@@ -378,7 +378,7 @@ export default function PesananDetailPage() {
                   </span>
                   <div>
                     <p className="font-semibold text-foreground">Alamat kirim</p>
-                    <p className="mt-0.5 text-[0.68rem] leading-relaxed text-muted-foreground">
+                    <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
                       {order.address || "Alamat belum diisi."}
                     </p>
                   </div>
@@ -390,7 +390,7 @@ export default function PesananDetailPage() {
                   </span>
                   <div>
                     <p className="font-semibold text-foreground">Diambil di toko</p>
-                    <p className="text-[0.64rem] text-muted-foreground">
+                    <p className="text-[0.8125rem] text-muted-foreground">
                       Dapoer Ajung
                     </p>
                   </div>
@@ -404,7 +404,7 @@ export default function PesananDetailPage() {
                   </span>
                   <div>
                     <p className="font-semibold text-foreground">Catatan</p>
-                    <p className="mt-0.5 text-[0.68rem] leading-relaxed text-muted-foreground">
+                    <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
                       {order.notes}
                     </p>
                   </div>
@@ -475,7 +475,7 @@ export default function PesananDetailPage() {
                   Selesaikan pesanan
                 </Button>
 
-                <p className="text-[0.64rem] leading-relaxed text-muted-foreground">
+                <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
                   Menyelesaikan pesanan mencatat penjualan ke laporan tanpa
                   mengurangi stok lagi.
                 </p>

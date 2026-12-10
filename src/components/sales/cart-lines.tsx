@@ -63,7 +63,7 @@ export function CartLines({
                 <p className="truncate font-heading text-sm font-bold text-foreground">
                   {product.name}
                 </p>
-                <p className="text-[0.68rem] text-muted-foreground">
+                <p className="text-[0.8125rem] text-muted-foreground">
                   {line.quantity} × {formatRupiah(product.price)} · {product.unit}
                 </p>
               </div>
@@ -72,7 +72,7 @@ export function CartLines({
               </p>
             </div>
 
-            <p className="mt-2 rounded-lg bg-cream-muted/60 px-2.5 py-1.5 text-[0.64rem] leading-relaxed text-muted-foreground">
+            <p className="mt-2 rounded-lg bg-cream-muted/60 px-2.5 py-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
               Stok keluar: {requirements || "—"}
             </p>
 

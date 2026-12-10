@@ -156,7 +156,7 @@ export default function RingkasanPage() {
             <div className="relative flex flex-col gap-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[0.62rem] font-bold tracking-[0.2em] text-cream/55 uppercase">
+                  <p className="text-[0.75rem] font-bold tracking-[0.2em] text-cream/55 uppercase">
                     Omzet hari ini
                   </p>
                   <p className="money mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">
@@ -170,7 +170,7 @@ export default function RingkasanPage() {
                 <span
                   title="Dibanding kemarin"
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.68rem] font-bold",
+                    "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.8125rem] font-bold",
                     delta === null || delta === 0
                       ? "bg-cream/10 text-cream/70"
                       : delta > 0
@@ -189,7 +189,7 @@ export default function RingkasanPage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-xl bg-cream/10 px-3 py-2.5 ring-1 ring-cream/10">
-                  <p className="text-[0.58rem] font-bold tracking-[0.14em] text-cream/50 uppercase">
+                  <p className="text-[0.75rem] font-bold tracking-[0.14em] text-cream/50 uppercase">
                     Omzet produk
                   </p>
                   <p className="money mt-0.5 text-sm font-bold">
@@ -197,7 +197,7 @@ export default function RingkasanPage() {
                   </p>
                 </div>
                 <div className="rounded-xl bg-cream/10 px-3 py-2.5 ring-1 ring-cream/10">
-                  <p className="text-[0.58rem] font-bold tracking-[0.14em] text-cream/50 uppercase">
+                  <p className="text-[0.75rem] font-bold tracking-[0.14em] text-cream/50 uppercase">
                     Ongkir pelanggan
                   </p>
                   <p className="money mt-0.5 text-sm font-bold">
@@ -208,10 +208,10 @@ export default function RingkasanPage() {
 
               <div>
                 <div className="flex items-end justify-between">
-                  <p className="text-[0.6rem] font-bold tracking-[0.16em] text-cream/45 uppercase">
+                  <p className="text-[0.75rem] font-bold tracking-[0.16em] text-cream/45 uppercase">
                     7 hari terakhir
                   </p>
-                  <p className="text-[0.6rem] text-cream/45">Omzet per hari</p>
+                  <p className="text-[0.75rem] text-cream/45">Omzet per hari</p>
                 </div>
                 <div className="mt-2 flex h-16 items-end gap-1.5">
                   {series.map((item, index) => {
@@ -233,7 +233,7 @@ export default function RingkasanPage() {
                         />
                         <span
                           className={cn(
-                            "text-[0.56rem] font-semibold",
+                            "text-[0.75rem] font-semibold",
                             isCurrent ? "text-gold" : "text-cream/45"
                           )}
                         >
@@ -251,14 +251,14 @@ export default function RingkasanPage() {
             <div className="rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center justify-between">
                 <IconBubble icon={Receipt} tone="brick" size="sm" />
-                <span className="text-[0.58rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+                <span className="text-[0.75rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
                   Biaya
                 </span>
               </div>
               <p className="money mt-3 text-lg font-extrabold text-foreground">
                 {formatRupiah(today.totalCost)}
               </p>
-              <p className="mt-0.5 text-[0.64rem] leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
                 Harian {formatRupiah(today.expenses)} · Kurir{" "}
                 {formatRupiah(today.courierCost)}
               </p>
@@ -271,7 +271,7 @@ export default function RingkasanPage() {
                   tone={today.profit >= 0 ? "brand" : "brick"}
                   size="sm"
                 />
-                <span className="text-[0.58rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+                <span className="text-[0.75rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
                   Laba
                 </span>
               </div>
@@ -283,7 +283,7 @@ export default function RingkasanPage() {
               >
                 {formatRupiah(today.profit)}
               </p>
-              <p className="mt-0.5 text-[0.64rem] text-muted-foreground">
+              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
                 Margin {margin}% dari omzet
               </p>
             </div>
@@ -296,7 +296,7 @@ export default function RingkasanPage() {
               </h2>
               <Link
                 href="/laporan"
-                className="inline-flex items-center gap-1 text-[0.68rem] font-bold text-brand-deep hover:underline"
+                className="inline-flex items-center gap-1 text-[0.8125rem] font-bold text-brand-deep hover:underline"
               >
                 Lihat laporan
                 <ArrowRight size={12} />
@@ -332,7 +332,7 @@ export default function RingkasanPage() {
                       <p className="truncate text-xs font-bold text-foreground">
                         {item.title}
                       </p>
-                      <p className="truncate text-[0.64rem] text-muted-foreground">
+                      <p className="truncate text-[0.8125rem] text-muted-foreground">
                         {formatTime(item.at)} · {item.subtitle}
                       </p>
                     </div>
@@ -354,7 +354,7 @@ export default function RingkasanPage() {
               </h2>
               <Link
                 href="/pesanan?date=today"
-                className="inline-flex items-center gap-1 text-[0.68rem] font-bold text-brand-deep hover:underline"
+                className="inline-flex items-center gap-1 text-[0.8125rem] font-bold text-brand-deep hover:underline"
               >
                 Lihat semua
                 <ArrowRight size={12} />
@@ -392,14 +392,14 @@ export default function RingkasanPage() {
                 <h2 className="font-heading text-sm font-bold text-foreground">
                   Stok produk
                 </h2>
-                <p className="mt-0.5 text-[0.64rem] text-muted-foreground">
+                <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
                   {singleProducts.length} produk ·{" "}
                   {lowStock > 0 ? `${lowStock} produk menipis` : "stok aman"}
                 </p>
               </div>
               <Link
                 href="/stok"
-                className="inline-flex items-center gap-1 text-[0.68rem] font-bold text-brand-deep hover:underline"
+                className="inline-flex items-center gap-1 text-[0.8125rem] font-bold text-brand-deep hover:underline"
               >
                 Lihat stok
                 <ArrowRight size={12} />
@@ -508,7 +508,7 @@ function OrderRow({
       <span className="flex-1 text-xs font-semibold text-foreground">{label}</span>
       <span
         className={cn(
-          "rounded-full px-2 py-0.5 text-[0.68rem] font-bold tabular-nums",
+          "rounded-full px-2 py-0.5 text-[0.8125rem] font-bold tabular-nums",
           value > 0 ? "bg-cream-muted text-cocoa" : "text-muted-foreground"
         )}
       >

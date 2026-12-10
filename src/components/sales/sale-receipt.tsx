@@ -15,12 +15,12 @@ export function SaleReceipt({
     <div className={cn("rounded-xl border border-border bg-cream-muted/45 p-4", className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+          <p className="text-[0.75rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
             {sale.code}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(sale.at)}</p>
         </div>
-        <span className="rounded-full bg-card px-2.5 py-1 text-[0.66rem] font-bold text-cocoa ring-1 ring-border">
+        <span className="rounded-full bg-card px-2.5 py-1 text-[0.8125rem] font-bold text-cocoa ring-1 ring-border">
           {paymentMethodLabel[sale.paymentMethod]}
         </span>
       </div>
@@ -41,10 +41,10 @@ export function SaleReceipt({
                 {formatRupiah(item.lineTotal)}
               </p>
             </div>
-            <p className="mt-1 text-[0.66rem] leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted-foreground">
               {formatRupiah(item.unitPrice)} / {item.unit} · {item.category}
             </p>
-            <p className="text-[0.64rem] leading-relaxed text-muted-foreground/85">
+            <p className="text-[0.8125rem] leading-relaxed text-muted-foreground/85">
               Stok keluar:{" "}
               {item.components
                 .map(
@@ -61,10 +61,10 @@ export function SaleReceipt({
 
       <div className="flex items-baseline justify-between">
         <div>
-          <p className="text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+          <p className="text-[0.75rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
             Total
           </p>
-          <p className="text-[0.66rem] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             {itemCount} item · {formatTime(sale.at)}
           </p>
         </div>
@@ -74,7 +74,7 @@ export function SaleReceipt({
       </div>
 
       {sale.note ? (
-        <p className="mt-3 rounded-lg bg-card px-3 py-2 text-[0.66rem] text-muted-foreground ring-1 ring-border">
+        <p className="mt-3 rounded-lg bg-card px-3 py-2 text-[0.8125rem] text-muted-foreground ring-1 ring-border">
           Catatan: {sale.note}
         </p>
       ) : null}

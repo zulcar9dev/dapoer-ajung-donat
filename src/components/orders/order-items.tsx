@@ -31,10 +31,10 @@ export function OrderItems({
               </div>
               {!compact ? (
                 <>
-                  <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
+                  <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
                     {formatRupiah(item.unitPrice)} / {item.unit} · {item.category}
                   </p>
-                  <p className="text-[0.64rem] leading-relaxed text-muted-foreground/85">
+                  <p className="text-[0.8125rem] leading-relaxed text-muted-foreground/85">
                     Stok keluar:{" "}
                     {item.components
                       .map(

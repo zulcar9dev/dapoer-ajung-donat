@@ -134,19 +134,19 @@ export function ProductPicker({
                 </div>
 
                 <div className="w-full">
-                  <p className="text-[0.6rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+                  <p className="text-[0.75rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
                     {product.category}
                   </p>
                   <p className="mt-0.5 font-heading text-[0.82rem] leading-tight font-bold text-foreground">
                     {product.name}
                   </p>
-                  <p className="mt-0.5 text-[0.66rem] text-muted-foreground">
+                  <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
                     {product.type === "single"
                       ? `${availability} ${product.unit} tersedia`
                       : `${availability} paket bisa dibuat`}
                   </p>
                   {componentSummary ? (
-                    <p className="mt-0.5 line-clamp-2 text-[0.62rem] text-muted-foreground/80">
+                    <p className="mt-0.5 line-clamp-2 text-[0.75rem] text-muted-foreground/80">
                       Isi: {componentSummary}
                     </p>
                   ) : null}
@@ -154,7 +154,7 @@ export function ProductPicker({
                     {formatRupiah(product.price)}
                   </p>
                   {soldOut ? (
-                    <p className="mt-1 text-[0.62rem] font-bold text-brick">
+                    <p className="mt-1 text-[0.75rem] font-bold text-brick">
                       Stok tidak cukup
                     </p>
                   ) : null}

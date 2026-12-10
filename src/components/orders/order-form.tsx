@@ -374,7 +374,7 @@ export function OrderForm({
                   </option>
                 ))}
               </select>
-              <p className="text-[0.62rem] text-muted-foreground">
+              <p className="text-[0.75rem] text-muted-foreground">
                 Produk dengan baris kanal memakai harga bayar kanal; fee
                 tercatat otomatis di pesanan.
               </p>
@@ -479,7 +479,7 @@ export function OrderForm({
                     />
                   </div>
                 </div>
-                <p className="text-[0.64rem] leading-relaxed text-muted-foreground">
+                <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
                   Ongkir pelanggan masuk ke omzet. Biaya kurir dicatat terpisah
                   sebagai biaya.
                 </p>
@@ -508,7 +508,7 @@ export function OrderForm({
                 <p className="text-xs font-bold text-foreground">
                   Item dipilih
                 </p>
-                <p className="text-[0.66rem] text-muted-foreground">
+                <p className="text-[0.8125rem] text-muted-foreground">
                   {lines.length} baris · {itemCount} item
                 </p>
               </div>
@@ -583,7 +583,7 @@ export function OrderForm({
                   <Label htmlFor="initial-payment" className="text-xs">
                     Pembayaran awal
                   </Label>
-                  <span className="text-[0.62rem] text-muted-foreground">
+                  <span className="text-[0.75rem] text-muted-foreground">
                     Opsional
                   </span>
                 </div>
@@ -617,7 +617,7 @@ export function OrderForm({
                 ) : null}
               </div>
             ) : (
-              <div className="mt-4 rounded-xl bg-cream-muted/60 px-3.5 py-3 text-[0.68rem] leading-relaxed text-muted-foreground">
+              <div className="mt-4 rounded-xl bg-cream-muted/60 px-3.5 py-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
                 Pembayaran dicatat dari halaman rincian pesanan agar riwayatnya
                 tetap rapi.
               </div>
@@ -641,7 +641,7 @@ export function OrderForm({
               )}
             </Button>
 
-            <p className="mt-2 text-center text-[0.62rem] leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-center text-[0.75rem] leading-relaxed text-muted-foreground">
               Stok produk langsung dipesan saat pesanan disimpan.
             </p>
           </div>
@@ -656,7 +656,7 @@ export function OrderForm({
       >
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-deep py-2 pr-2 pl-4 text-cream shadow-lifted">
           <div>
-            <p className="text-[0.6rem] font-bold tracking-[0.12em] text-cream/60 uppercase">
+            <p className="text-[0.75rem] font-bold tracking-[0.12em] text-cream/60 uppercase">
               Total pesanan
             </p>
             <p className="money text-sm font-extrabold">{formatRupiah(total)}</p>
@@ -706,7 +706,7 @@ function Section({
         </span>
         <div>
           <h2 className="font-heading text-sm font-bold text-foreground">{title}</h2>
-          <p className="mt-0.5 text-[0.66rem] leading-relaxed text-muted-foreground">
+          <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
             {description}
           </p>
         </div>

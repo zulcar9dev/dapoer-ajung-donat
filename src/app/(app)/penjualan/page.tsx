@@ -149,7 +149,7 @@ export default function PenjualanPage() {
     <div className="flex h-full flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-[0.62rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
+          <p className="text-[0.75rem] font-bold tracking-[0.16em] text-muted-foreground uppercase">
             Keranjang
           </p>
           <p className="mt-0.5 text-sm font-bold text-foreground">
@@ -210,7 +210,7 @@ export default function PenjualanPage() {
           </span>
           <span className="money">{formatRupiah(total)}</span>
         </Button>
-        <p className="text-center text-[0.62rem] leading-relaxed text-muted-foreground">
+        <p className="text-center text-[0.75rem] leading-relaxed text-muted-foreground">
           Stok diperiksa sebelum transaksi disimpan.
         </p>
       </div>
@@ -279,7 +279,7 @@ export default function PenjualanPage() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[0.62rem] leading-relaxed text-muted-foreground">
+                <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
                   {kanalId
                     ? "Produk dengan baris kanal memakai harga bayar kanal; sisanya harga normal. Fee kanal tercatat otomatis."
                     : "Pilih kanal bila transaksi berasal dari marketplace/agen. Harga kanal diatur di Dapur → Harga & Margin."}
@@ -310,7 +310,7 @@ export default function PenjualanPage() {
         >
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-deep py-2 pr-2 pl-4 text-cream shadow-lifted">
             <div>
-              <p className="text-[0.6rem] font-bold tracking-[0.12em] text-cream/60 uppercase">
+              <p className="text-[0.75rem] font-bold tracking-[0.12em] text-cream/60 uppercase">
                 {lines.length} baris · {itemCount} item
               </p>
               <p className="money text-sm font-extrabold">{formatRupiah(total)}</p>

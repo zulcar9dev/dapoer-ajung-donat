@@ -181,7 +181,7 @@ export default function BiayaPage() {
       <section className="grid gap-2.5 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4">
           <div className="flex items-center justify-between">
-            <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+            <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
               Biaya hari ini
             </p>
             <span className="flex size-7 items-center justify-center rounded-lg bg-brick-soft text-brick">
@@ -195,7 +195,7 @@ export default function BiayaPage() {
 
         <div className="rounded-2xl border border-border bg-card p-4">
           <div className="flex items-center justify-between">
-            <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+            <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
               Bulan ini
             </p>
             <span className="flex size-7 items-center justify-center rounded-lg bg-gold-soft text-[#7c5a12]">
@@ -209,7 +209,7 @@ export default function BiayaPage() {
 
         <div className="rounded-2xl border border-border bg-card p-4">
           <div className="flex items-center justify-between">
-            <p className="text-[0.62rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+            <p className="text-[0.75rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
               Semua catatan
             </p>
             <span className="flex size-7 items-center justify-center rounded-lg bg-brand-soft text-brand-deep">
@@ -219,7 +219,7 @@ export default function BiayaPage() {
           <p className="money mt-2 text-xl font-extrabold text-foreground">
             {formatRupiah(allTotal)}
           </p>
-          <p className="mt-0.5 text-[0.64rem] text-muted-foreground">
+          <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
             {data.expenses.length} catatan biaya
           </p>
         </div>
@@ -251,7 +251,7 @@ export default function BiayaPage() {
                     <p className="text-xs font-bold text-foreground">
                       {formatDayLabel(group.date)}
                     </p>
-                    <p className="text-[0.62rem] text-muted-foreground">
+                    <p className="text-[0.75rem] text-muted-foreground">
                       {formatDateLong(group.date)}
                     </p>
                   </div>
@@ -274,7 +274,7 @@ export default function BiayaPage() {
                       <p className="truncate text-xs font-bold text-foreground">
                         {expense.note}
                       </p>
-                      <p className="text-[0.62rem] text-muted-foreground">
+                      <p className="text-[0.75rem] text-muted-foreground">
                         Dicatat {formatTime(expense.createdAt)}
                       </p>
                     </div>
@@ -310,7 +310,7 @@ export default function BiayaPage() {
         </div>
       )}
 
-      <p className="text-[0.68rem] leading-relaxed text-muted-foreground">
+      <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
         Biaya harian dipakai untuk menghitung perkiraan laba. Ongkos kirim dan biaya
         kurir dihitung terpisah dari pesanan.
       </p>
