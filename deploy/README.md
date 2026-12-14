@@ -57,7 +57,7 @@ Isi `.env` (file ini hanya ada di VPS, `chmod 600` setelah selesai):
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Nilai yang sama seperti di Railway. |
 | `CRON_SECRET` | String acak baru, atau samakan dengan webhook secret. Dipakai crontab rekap. |
 | `OPENROUTER_API_KEY` | API key yang sama seperti di Railway. |
-| `POSTGRES_IMAGE` | Default `postgres:17-alpine`. Bila versi PostgreSQL Railway ternyata 16, ubah ke `postgres:16-alpine` **sebelum** restore. |
+| `POSTGRES_IMAGE` | Default `postgres:18-alpine`, sesuai PostgreSQL Railway saat ini (18.7, terverifikasi saat migrasi). |
 
 ```bash
 chmod 600 .env
@@ -79,7 +79,7 @@ Di laptop (PowerShell, butuh Docker), dengan URL koneksi publik Railway
 
 ```powershell
 New-Item -ItemType Directory -Force backups-local
-docker run --rm -v "${PWD}\backups-local:/backup" postgres:17-alpine pg_dump "<DATABASE_URL_RAILWAY>" -Fc -f /backup/dapoer-railway.dump
+docker run --rm -v "${PWD}\backups-local:/backup" postgres:18-alpine pg_dump "<DATABASE_URL_RAILWAY>" -Fc -f /backup/dapoer-railway.dump
 scp -P 22022 backups-local/dapoer-railway.dump dapoer@103.52.115.51:/opt/dapoer/backups/
 ```
 

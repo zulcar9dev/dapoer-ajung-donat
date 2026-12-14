@@ -11,8 +11,11 @@ name: dapoer
 
 services:
   db:
-    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    image: ${POSTGRES_IMAGE:-postgres:18-alpine}
     environment:
+      # PG18 mengubah lokasi data default image; kunci PGDATA ke dalam
+      # volume /var/lib/postgresql/data agar data selalu persisten.
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_DB: ${POSTGRES_DB:-dapoer}
       POSTGRES_USER: ${POSTGRES_USER:-dapoer}
       # Wajib diisi di .env VPS. Pakai huruf/angka saja agar aman di URL.
