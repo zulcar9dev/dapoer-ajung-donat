@@ -1,0 +1,71 @@
+# Produksi Dapoer Ajung di VPS IDCloudHost (2 GB RAM).
+# File ini tinggal di /opt/dapoer di VPS, berdampingan dengan file .env
+# dan Caddyfile dari folder deploy/ yang sama. Lihat deploy/README.md.
+#
+# app   : image Next.js standalone dari GHCR (build di GitHub Actions).
+#         CMD image menjalankan `prisma migrate deploy` lalu server.
+# db    : PostgreSQL internal — port TIDAK dibuka ke publik/host.
+# caddy : reverse proxy + HTTPS otomatis (Let's Encrypt).
+
+name: dapoer
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dapoer}
+      POSTGRES_USER: ${POSTGRES_USER:-dapoer}
+      # Wajib diisi di .env VPS. Pakai huruf/angka saja agar aman di URL.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi di .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  app:
+    image: ${IMAGE:-ghcr.io/zulcar9dev/dapoer-ajung-donat:latest}
+    env_file:
+      - .env
+    environment:
+      # DATABASE_URL dibangun di sini dari POSTGRES_* agar password selalu
+      # konsisten. Jangan tulis DATABASE_URL di .env untuk setup ini.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dapoer}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-dapoer}
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

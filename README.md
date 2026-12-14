@@ -1,11 +1,11 @@
 # Dapoer Ajung
 
-Aplikasi pencatatan penjualan, pesanan, stok, biaya, dan laporan untuk toko donat **Dapoer Ajung**. Dibuat mobile-first dengan Next.js, Tailwind CSS, dan shadcn/ui, dengan backend **PostgreSQL** yang di-host di Railway dan diakses melalui **Prisma ORM** dari server.
+Aplikasi pencatatan penjualan, pesanan, stok, biaya, dan laporan untuk toko donat **Dapoer Ajung**. Dibuat mobile-first dengan Next.js, Tailwind CSS, dan shadcn/ui, dengan backend **PostgreSQL** di VPS (Docker Compose) dan diakses melalui **Prisma ORM** dari server.
 
 ## Prasyarat
 
 - Node.js 20+
-- Database PostgreSQL (Railway atau lokal) beserta string koneksinya (`DATABASE_URL`)
+- Database PostgreSQL (di VPS melalui Docker Compose, atau lokal untuk pengembangan) beserta string koneksinya (`DATABASE_URL`)
 - `AUTH_SECRET` untuk Auth.js
 
 ## Menjalankan aplikasi
@@ -25,12 +25,16 @@ Akun demo dibuat oleh `npm run seed` mengikuti `SEED_OWNER_EMAIL` dan `SEED_OWNE
 
 | Variabel | Kegunaan |
 | --- | --- |
-| `DATABASE_URL` | String koneksi PostgreSQL; hanya dibaca server, tidak pernah ke browser |
-| `AUTH_SECRET` | Kunci penandatanganan sesi JWT Auth.js; hanya server |
+| `DATABASE_URL` | String koneksi PostgreSQL; hanya dibaca server, tidak pernah ke browser. Di produksi VPS dibentuk otomatis oleh Compose dari `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB` |
+| `AUTH_SECRET` | Kunci penandatanganan sesi JWT Auth.js; hanya server. Di VPS dipertahankan sama dengan environment sebelumnya agar sesi lama tetap berlaku |
 | `NEXT_PUBLIC_SITE_URL` | URL publik aplikasi untuk metadata/Open Graph |
 | `NEXT_PUBLIC_DEMO_MODE` | Menampilkan akun demo, mode offline, dan reset data (khusus development) |
 | `NEXT_PUBLIC_DEMO_EMAIL` / `NEXT_PUBLIC_DEMO_PASSWORD` | Akun yang ditampilkan di halaman masuk saat mode demo aktif |
 | `APP_TIMEZONE` | Zona waktu laporan, default `Asia/Makassar` |
+| `CRON_SECRET` | Bearer token untuk endpoint cron rekap Telegram (`/api/cron/telegram-recap`); boleh sama dengan `TELEGRAM_WEBHOOK_SECRET` |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_WEBHOOK_SECRET` | Kredensial bot Telegram untuk scan struk via webhook |
+| `TELEGRAM_OWNER_CHAT_ID` / `TELEGRAM_OWNER_USER_ID` | Batasan chat/pemilik yang diizinkan memakai bot (opsional) |
+| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | API key dan model AI untuk OCR struk Telegram |
 | `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` | Kredensial akun pemilik yang dibuat skrip seed |
 | `SEED_STORE_NAME` | Nama toko yang dibuat skrip seed |
 | `SEED_OPENING_STOCK` | Jumlah stok awal saat seed (default `96`; isi `0` untuk mulai kosong) |
@@ -50,16 +54,17 @@ npx prisma migrate dev   # buat/terapkan migrasi saat pengembangan
 npx prisma generate      # buat Prisma Client
 ```
 
-## Deployment (Railway)
+## Deployment (VPS IDCloudHost + Docker)
 
-Produksi berjalan sebagai dua layanan Railway: layanan Next.js dan layanan PostgreSQL.
+Produksi berjalan di satu VPS kecil (2 GB RAM) sebagai Docker Compose: aplikasi Next.js (image GHCR), PostgreSQL internal, dan Caddy sebagai reverse proxy HTTPS otomatis untuk `app.dapoerajung.my.id`. **Build tidak pernah terjadi di VPS** — GitHub Actions membangun image setiap push ke `main` (`.github/workflows/docker.yml`), VPS hanya menarik image jadi (`docker compose pull`).
 
-1. **New Project → Deploy from GitHub**, lalu pilih repositori ini agar auto-deploy berjalan dari Git.
-2. **Add PostgreSQL** untuk membuat layanan database pada proyek yang sama.
-3. Set **Variables** di layanan Next.js: `DATABASE_URL` (referensikan kredensial PostgreSQL) dan `AUTH_SECRET`, beserta variabel lain yang diperlukan (mis. `NEXT_PUBLIC_SITE_URL`, `APP_TIMEZONE`, `NEXT_PUBLIC_DEMO_MODE=false`). `DATABASE_URL` dan `AUTH_SECRET` tidak boleh dikirim ke browser dan tidak dibaca dari `.env.local` di produksi.
-4. **Build & start** ditangani otomatis oleh Railpack (`npm ci` → `postinstall` menjalankan `prisma generate` → `npm run build`). **Start command:** `npm run start`.
-5. Migrasi diterapkan otomatis: skrip `start` menjalankan `prisma migrate deploy` sebelum `next start`, jadi skema selalu mutakhir saat aplikasi mulai. Untuk data awal, jalankan `node scripts/seed.mjs` di dalam layanan (mis. `railway ssh --service <nama-layanan> node scripts/seed.mjs`).
-6. **Healthcheck:** arahkan ke path `/`.
+1. **File produksi** tinggal di folder `deploy/` repo ini (`Dockerfile` di root). Di VPS, salin `deploy/docker-compose.yml`, `deploy/Caddyfile`, dan `deploy/.env.production.example` ke `/opt/dapoer`, lalu buat `.env` dari contoh itu (`chmod 600`) dan isi nilainya (password database, `AUTH_SECRET`, kredensial Telegram/OpenRouter). `DATABASE_URL` dibentuk otomatis oleh Compose dari `POSTGRES_*`.
+2. **Build & start:** image memakai Next.js `output: "standalone"`; CMD-nya menjalankan `prisma migrate deploy` lalu `node server.js`. Variabel `NEXT_PUBLIC_*` adalah build-time: diatur sebagai repo **Variables** di GitHub Actions (bawaan workflow: `NEXT_PUBLIC_SITE_URL=https://app.dapoerajung.my.id`), bukan di `.env` VPS.
+3. **Migrasi & data awal:** migrasi diterapkan otomatis saat container app mulai. Deploy pertama ke database kosong: restore dump lama ke service `db` **sebelum** menyalakan `app` (urutan lengkap di `deploy/README.md`). Skrip `npm run seed` hanya untuk database pengembangan yang masih kosong.
+4. **Webhook & cron:** setelah HTTPS publik aktif, daftarkan webhook Telegram ke `https://app.dapoerajung.my.id/api/telegram/webhook`, dan jadwalkan panggilan `/api/cron/telegram-recap` dari crontab VPS (bukan timer dalam proses). Jadwal backup `pg_dump` juga dicatat di `deploy/README.md`.
+5. **Healthcheck:** diarahkan ke path `/` (Compose juga memasang healthcheck Node ke endpoint yang sama).
+
+Panduan langkah demi langkah (salin file, restore dump, webhook, update & rollback, backup terjadwal) ada di [`deploy/README.md`](deploy/README.md).
 
 ## Arsitektur data
 

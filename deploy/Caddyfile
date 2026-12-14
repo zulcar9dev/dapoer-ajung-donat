@@ -1,0 +1,6 @@
+# HTTPS otomatis (Let's Encrypt) untuk aplikasi.
+# Syarat: DNS app.dapoerajung.my.id sudah mengarah ke IP VPS ini.
+app.dapoerajung.my.id {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

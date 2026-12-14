@@ -1,0 +1,23 @@
+# Build context Docker: jangan ikutkan artefak lokal & rahasia.
+.git
+.github
+.next
+node_modules
+out
+build
+coverage
+.env
+.env.*
+!.env.example
+deploy/.env
+deploy/.env.production.example
+*.md
+*.log
+*.tsbuildinfo
+next-env.d.ts
+.insforge
+.agent
+.agents
+.claude
+.cursor
+scripts
